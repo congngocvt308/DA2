@@ -235,11 +235,14 @@ class QuizViewModel(
         val currentQuestion = currentState.questionPool.getOrNull(currentState.poolIndex) ?: return
         val isCorrect = currentQuestion.answers.find { it.id == submittedAnswerId }?.isCorrect ?: false
 
-        // 1. Cập nhật UI ngay lập tức
+        // 1. Cập nhật UI ngay lập tức (điểm tăng ngay khi đúng để thanh tiến độ chạy cùng hiệu ứng)
         _uiState.update {
             it.copy(
                 selectedAnswerId = submittedAnswerId,
                 isAnswered = true,
+                attempts = it.attempts + 1,
+                lastAnswerCorrect = isCorrect,
+                correctlyAnsweredCount = it.correctlyAnsweredCount + if (isCorrect) 1 else 0
             )
         }
 
@@ -258,19 +261,13 @@ class QuizViewModel(
                 )
             }
         }
-
-        // 3. Chuyển câu hỏi sau 1 giây
-        viewModelScope.launch {
-            delay(1000)
-            nextQuestion(isCorrect)
-        }
     }
 
-    private fun nextQuestion(wasCorrect: Boolean) {
+    /** Người dùng bấm "Câu tiếp" / "Đổi câu" / "Hoàn thành" trên thẻ kết quả. */
+    fun nextQuestion() {
+        if (!_uiState.value.isAnswered) return
         _uiState.update { state ->
-            val newCorrectCount = state.correctlyAnsweredCount + if (wasCorrect) 1 else 0
-
-            if (newCorrectCount >= state.targetCorrectAnswers) {
+            if (state.correctlyAnsweredCount >= state.targetCorrectAnswers) {
                 finishAlarmHistory()
                 state.copy(isFinished = true)
             } else {
@@ -278,8 +275,8 @@ class QuizViewModel(
 
                 state.copy(
                     poolIndex = nextPoolIndex,
-                    correctlyAnsweredCount = newCorrectCount,
                     selectedAnswerId = null,
+                    lastAnswerCorrect = null,
                     isAnswered = false,
                     isTimeOut = false
                 )

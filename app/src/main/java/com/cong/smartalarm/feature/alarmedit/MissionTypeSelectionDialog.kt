@@ -1,31 +1,36 @@
 package com.cong.smartalarm.feature.alarmedit
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import com.cong.smartalarm.core.designsystem.component.CalmDialogSurface
-import com.cong.smartalarm.core.designsystem.theme.Calm
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerSheet
+import com.cong.smartalarm.core.designsystem.component.sticker
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 
 
-/** Hộp thoại chọn loại nhiệm vụ: trắc nghiệm, nụ cười hoặc quét mã. */
+private enum class MissionGlyph { Quiz, Smile, Qr }
+
+/** Bottom sheet chọn loại nhiệm vụ: trắc nghiệm, nụ cười hoặc quét mã. */
 @Composable
 fun MissionTypeSelectionDialog(
     onDismiss: () -> Unit,
@@ -33,67 +38,29 @@ fun MissionTypeSelectionDialog(
     onSmileChallengeSelected: () -> Unit,
     onQRCodeSelected: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        CalmDialogSurface(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Chọn loại nhiệm vụ",
-                            color = Calm.Foreground,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Hoàn thành nhiệm vụ để tắt chuông",
-                            color = Calm.MutedForeground,
-                            fontSize = 13.sp
-                        )
-                    }
-                    // Nút đóng tròn nhỏ
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Calm.Raised)
-                            .border(1.dp, Calm.Subtle, CircleShape)
-                            .clickable { onDismiss() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "Đóng", tint = Calm.Foreground, modifier = Modifier.size(18.dp))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                MissionTypeItem(
-                    title = "Giải trắc nghiệm",
-                    description = "Giải các câu hỏi để tỉnh táo.",
-                    icon = "🧮",
-                    accent = listOf(Calm.Raised, Calm.Raised),
-                    onClick = onQuizSelected
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                MissionTypeItem(
-                    title = "Thử thách nụ cười",
-                    description = "Mở mắt, cười thật tươi và giữ tư thế để xác nhận thức dậy.",
-                    icon = "😊",
-                    accent = listOf(Calm.WarmMist, Calm.WarmMist),
-                    onClick = onSmileChallengeSelected
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                MissionTypeItem(
-                    title = "Quét mã QR/Barcode",
-                    description = "Rời khỏi giường và quét mã để tắt chuông.",
-                    icon = Icons.Default.QrCodeScanner,
-                    accent = listOf(Calm.WellnessMist, Calm.WellnessMist),
-                    onClick = onQRCodeSelected
-                )
-            }
+    StickerSheet(onDismissRequest = onDismiss, title = "Chọn loại nhiệm vụ", showClose = true) {
+        Column(Modifier.padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MissionTypeItem(
+                title = "Giải trắc nghiệm",
+                description = "Giải các câu hỏi để tỉnh táo.",
+                glyph = MissionGlyph.Quiz,
+                tile = Sticker.Cream,
+                onClick = onQuizSelected
+            )
+            MissionTypeItem(
+                title = "Thử thách nụ cười",
+                description = "Mở mắt, cười thật tươi và giữ tư thế để xác nhận thức dậy.",
+                glyph = MissionGlyph.Smile,
+                tile = Sticker.Peach,
+                onClick = onSmileChallengeSelected
+            )
+            MissionTypeItem(
+                title = "Quét mã QR/ Barcode",
+                description = "Rời khỏi giường và quét mã để tắt chuông.",
+                glyph = MissionGlyph.Qr,
+                tile = Sticker.Mint,
+                onClick = onQRCodeSelected
+            )
         }
     }
 }
@@ -102,62 +69,91 @@ fun MissionTypeSelectionDialog(
 private fun MissionTypeItem(
     title: String,
     description: String,
-    icon: Any,
-    accent: List<Color>,
+    glyph: MissionGlyph,
+    tile: Color,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .sticker(shape, Sticker.CardOff, shadow = 4.dp)
             .clip(shape)
-            .background(Calm.Surface)
-            .border(1.dp, Calm.Border, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Icon trong "giọt" gradient màu riêng của từng nhiệm vụ
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(accent)),
-            contentAlignment = Alignment.Center
+        // Ô màu nghiêng -6° chứa hình vẽ tay của nhiệm vụ
+        Canvas(
+            Modifier
+                .rotate(-6f)
+                .size(54.dp)
+                .sticker(RoundedCornerShape(18.dp), tile, shadow = 0.dp)
         ) {
-            when (icon) {
-                is String -> Text(text = icon, fontSize = 22.sp)
-                is androidx.compose.ui.graphics.vector.ImageVector -> Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = Calm.WellnessText,
-                    modifier = Modifier.size(24.dp)
-                )
+            val k = size.width / 54f
+            when (glyph) {
+                MissionGlyph.Quiz -> drawQuizGlyph(k)
+                MissionGlyph.Smile -> drawSmileGlyph(k)
+                MissionGlyph.Qr -> drawQrGlyph(k)
             }
         }
-
-        Spacer(modifier = Modifier.width(14.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = StickerDisplay, fontSize = 19.sp, lineHeight = 22.sp)
             Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Bold,
-                color = Calm.Foreground
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = Calm.MutedForeground
+                description,
+                style = StickerBody,
+                color = Sticker.Lavender,
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(top = 2.dp)
             )
         }
-
-        Spacer(modifier = Modifier.width(8.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = Calm.MutedForeground
-        )
+        Text("›", style = StickerBody, color = Sticker.Muted, fontSize = 22.sp)
     }
+}
+
+/** Bóng đèn mặt trời: mặt cười trên đế hai vạch, tia lấp lánh đào. */
+private fun DrawScope.drawQuizGlyph(k: Float) {
+    val ink = Sticker.InkText
+    val c = Offset(27f * k, 22f * k)
+    drawCircle(Sticker.Yellow, 13f * k, c)
+    drawCircle(Sticker.Ink, 13f * k, c, style = Stroke(2f * k))
+    drawRoundRect(ink, Offset(22f * k, 16f * k), Size(4f * k, 5f * k), CornerRadius(2f * k))
+    drawRoundRect(ink, Offset(28f * k, 16f * k), Size(4f * k, 5f * k), CornerRadius(2f * k))
+    drawArc(ink, 0f, 180f, false, Offset(23.5f * k, 21f * k), Size(7f * k, 5f * k), style = Stroke(2f * k, cap = StrokeCap.Round))
+    drawRoundRect(ink, Offset(21f * k, 37f * k), Size(12f * k, 4f * k), CornerRadius(2f * k))
+    drawRoundRect(ink, Offset(23f * k, 42f * k), Size(8f * k, 3f * k), CornerRadius(1.5f * k))
+    rotate(45f, Offset(41f * k, 11f * k)) {
+        drawRect(Sticker.Peach, Offset(38f * k, 8f * k), Size(6f * k, 6f * k))
+        drawRect(Sticker.Ink, Offset(38f * k, 8f * k), Size(6f * k, 6f * k), style = Stroke(1.5f * k))
+    }
+}
+
+/** Mặt trời cười nhắm mắt. */
+private fun DrawScope.drawSmileGlyph(k: Float) {
+    val ink = Sticker.InkText
+    val c = Offset(27f * k, 27f * k)
+    drawCircle(Sticker.Yellow, 16f * k, c)
+    drawCircle(Sticker.Ink, 15f * k, c, style = Stroke(2f * k))
+    val eye = Stroke(2f * k, cap = StrokeCap.Round)
+    drawArc(ink, 180f, 180f, false, Offset(17f * k, 20f * k), Size(7f * k, 6f * k), style = eye)
+    drawArc(ink, 180f, 180f, false, Offset(30f * k, 20f * k), Size(7f * k, 6f * k), style = eye)
+    drawArc(ink, 0f, 180f, true, Offset(22f * k, 24f * k), Size(10f * k, 10f * k))
+}
+
+/** Mã QR tối giản: ba ô viền + một ô hai chấm chéo. */
+private fun DrawScope.drawQrGlyph(k: Float) {
+    val ink = Sticker.InkText
+    val stroke = Stroke(3f * k)
+    val cell = 12f * k
+    val gap = 4f * k
+    val x0 = (size.width - cell * 2 - gap) / 2
+    val y0 = (size.height - cell * 2 - gap) / 2
+    listOf(Offset(x0, y0), Offset(x0 + cell + gap, y0), Offset(x0, y0 + cell + gap)).forEach {
+        drawRoundRect(ink, it + Offset(1.5f * k, 1.5f * k), Size(cell - 3f * k, cell - 3f * k), CornerRadius(3f * k), style = stroke)
+    }
+    val q = Offset(x0 + cell + gap, y0 + cell + gap)
+    drawRoundRect(ink, q, Size(5f * k, 5f * k), CornerRadius(2f * k))
+    drawRoundRect(ink, q + Offset(7f * k, 7f * k), Size(5f * k, 5f * k), CornerRadius(2f * k))
 }

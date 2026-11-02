@@ -1,6 +1,23 @@
 package com.cong.smartalarm.feature.alarmedit
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.theme.Sticker
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -17,7 +34,7 @@ import com.cong.smartalarm.core.designsystem.component.CalmSlider
 import com.cong.smartalarm.core.designsystem.theme.Calm
 
 
-/** Thẻ "Âm thanh báo thức": chọn nhạc chuông + thanh âm lượng. */
+/** Thẻ "Âm thanh báo thức": chọn nhạc chuông + 16 vạch âm lượng (chạm hoặc kéo ngang). */
 @Composable
 internal fun SoundSettingsSection(
     currentSoundTitle: String,
@@ -27,38 +44,69 @@ internal fun SoundSettingsSection(
 ) {
     SettingsSection {
         SettingsSectionHeader(title = "Âm thanh báo thức")
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Dòng tên bài hát
         SettingsRow(onClick = onSoundClick) {
-            Icon(imageVector = Icons.Default.MusicNote, contentDescription = null, tint = Calm.Primary)
+            Box(
+                Modifier.size(30.dp).background(Sticker.Lilac, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("♪", style = StickerBody, color = Sticker.InkText, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = currentSoundTitle,
-                style = MaterialTheme.typography.bodyLarge,
-                color = Calm.Foreground,
+                style = StickerBody,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = Calm.MutedForeground
-            )
+            Text("›", style = StickerBody, color = Sticker.Muted, fontSize = 22.sp)
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(top = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Âm lượng", style = StickerBody, color = Sticker.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("${(currentVolume * 100).roundToInt()}%", style = StickerBody, color = Sticker.Yellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        VolumeBars(currentVolume, onVolumeChange, Modifier.padding(top = 8.dp))
+    }
+}
 
-        // Dòng Slider Volume
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Âm lượng", tint = Calm.MutedForeground)
-            Spacer(modifier = Modifier.width(12.dp))
-            CalmSlider(
-                value = currentVolume,
-                onValueChange = onVolumeChange,
-                valueRange = 0f..1f,
-                modifier = Modifier.weight(1f)
+private const val VolumeBarCount = 16
+
+/** Vạch thứ i cao 12 + 2i dp; các vạch tới mức âm lượng hiện tại tô vàng. */
+@Composable
+private fun VolumeBars(volume: Float, onVolumeChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    val current by rememberUpdatedState(onVolumeChange)
+    val lit = (volume * (VolumeBarCount - 1)).roundToInt()
+    fun pick(x: Float, width: Int) {
+        val i = (x / width * VolumeBarCount).toInt().coerceIn(0, VolumeBarCount - 1)
+        current(i / (VolumeBarCount - 1f))
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .semantics {
+                contentDescription = "Âm lượng"
+                progressBarRangeInfo = ProgressBarRangeInfo(volume, 0f..1f)
+            }
+            .pointerInput(Unit) { detectTapGestures { pick(it.x, size.width) } }
+            .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> pick(change.position.x, size.width) } },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        repeat(VolumeBarCount) { i ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height((12 + i * 2).dp)
+                    .background(if (i <= lit) Sticker.Yellow else Sticker.Track, CircleShape)
             )
         }
     }

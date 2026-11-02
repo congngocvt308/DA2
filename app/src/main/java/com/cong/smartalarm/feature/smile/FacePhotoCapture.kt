@@ -75,6 +75,22 @@ fun takePhotoToInternalStorage(
     )
 }
 
+/** Lưu ảnh lấy từ khung xem trước (đã là ảnh gương như người dùng thấy) khi camera đang bận quay clip. */
+fun savePreviewToInternalStorage(
+    context: Context,
+    bitmap: Bitmap,
+    onPhotoSaved: (imageUri: String, description: String) -> Unit
+) {
+    val photoFolder = File(context.filesDir, "alarm_photos").apply { if (!exists()) mkdirs() }
+    File(photoFolder, ".nomedia").takeIf { !it.exists() }?.let { runCatching { it.createNewFile() } }
+    val now = Date()
+    val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(now)
+    val photoFile = File(photoFolder, "IMG_$timeStamp.jpg")
+    FileOutputStream(photoFile).use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out) }
+    onPhotoSaved(photoFile.absolutePath, SimpleDateFormat("HH:mm", Locale.getDefault()).format(now))
+    Toast.makeText(context, "Ảnh đã được lưu vào Bảo Tàng Nụ Cười ✨", Toast.LENGTH_SHORT).show()
+}
+
 private fun imageProxyToBitmap(image: ImageProxy): Bitmap {
     val buffer = image.planes[0].buffer
     val bytes = ByteArray(buffer.remaining())

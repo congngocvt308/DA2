@@ -1,121 +1,98 @@
 package com.cong.smartalarm.feature.alarmedit
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cong.smartalarm.core.designsystem.component.SoftSurface
-import com.cong.smartalarm.core.designsystem.theme.Calm
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerBorder
+import com.cong.smartalarm.core.designsystem.component.StickerCard
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 
 
-/** Thẻ nổi mềm bo 28dp cho từng nhóm cài đặt. */
+/** Thẻ sticker bo 26 cho từng nhóm cài đặt. */
 @Composable
 internal fun SettingsSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    SoftSurface(
-        cornerRadius = 28.dp,
-        contentAlignment = Alignment.TopStart,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(20.dp), content = content)
-    }
+    StickerCard(modifier = modifier, content = content)
 }
 
-/** Hàng bấm được bên trong thẻ cài đặt (nền xám rất nhạt). */
+/** Hàng bấm được bên trong thẻ cài đặt (nền mực, cao 54). */
 @Composable
 internal fun SettingsRow(
     onClick: () -> Unit,
+    enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Calm.Raised)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .heightIn(min = 54.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Sticker.Deep)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content
     )
 }
 
-/** Tiêu đề in đậm của từng thẻ cài đặt. */
-@OptIn(ExperimentalFoundationApi::class)
+/** Tiêu đề Baloo của từng thẻ cài đặt. */
 @Composable
 fun SettingsSectionHeader(
     title: String
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = Calm.Foreground,
-            fontWeight = FontWeight.Bold,
-            fontSize = 17.sp
-        )
-    }
+    Text(text = title, style = StickerDisplay, fontSize = 20.sp, lineHeight = 24.sp)
 }
 
-/** Ô nhập tên báo thức trên kính mềm. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Ô nhập tên báo thức: viền mực, chấm vàng phía trước. */
 @Composable
 internal fun AlarmLabelField(
     label: String,
     onLabelChange: (String) -> Unit
 ) {
-    SoftSurface(
-        cornerRadius = 22.dp,
-        modifier = Modifier.fillMaxWidth()
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .background(Sticker.Card, shape)
+            .border(StickerBorder, Sticker.Ink, shape)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        TextField(
+        Box(Modifier.size(14.dp).background(Sticker.Yellow, CircleShape))
+        BasicTextField(
             value = label,
-            onValueChange = { onLabelChange(it) },
-            label = { Text("Tên báo thức", color = Calm.MutedForeground) },
+            onValueChange = onLabelChange,
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedTextColor = Calm.Foreground,
-                unfocusedTextColor = Calm.Foreground,
-                cursorColor = Calm.Primary
-            ),
-            leadingIcon = {
-                Image(
-                    painter = painterResource(com.cong.smartalarm.R.drawable.sun),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            },
-            trailingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Sửa tên",
-                    tint = Calm.MutedForeground
-                )
-            },
+            textStyle = StickerBody.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
+            cursorBrush = SolidColor(Sticker.Yellow),
+            modifier = Modifier.weight(1f),
+            decorationBox = { field ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (label.isEmpty()) {
+                        Text("Tên báo thức", style = StickerBody, color = Sticker.Dim, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    }
+                    field()
+                }
+            }
         )
     }
 }

@@ -4,6 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.Role
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,7 +29,7 @@ import com.cong.smartalarm.core.designsystem.component.CalmSwitch
 import com.cong.smartalarm.core.designsystem.theme.Calm
 
 
-/** Thẻ "Báo lại": công tắc + khoảng thời gian (hiện khi bật). */
+/** Thẻ "Báo lại": công tắc + khoảng thời gian (mờ, không bấm được khi tắt). */
 @Composable
 fun SnoozeSettingsSection(
     isSnoozeEnabled: Boolean,
@@ -35,50 +39,32 @@ fun SnoozeSettingsSection(
 ) {
     SettingsSection {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Switch) { onSnoozeToggle(!isSnoozeEnabled) },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Báo lại",
-                color = Calm.Foreground,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-            CalmSwitch(
-                checked = isSnoozeEnabled,
-                onCheckedChange = onSnoozeToggle
-            )
+            SettingsSectionHeader("Báo lại")
+            CalmSwitch(checked = isSnoozeEnabled, onCheckedChange = null)
         }
-
-        AnimatedVisibility(
-            visible = isSnoozeEnabled,
-            enter = expandVertically(),
-            exit = shrinkVertically()
-        ) {
-            Column {
-                Spacer(modifier = Modifier.height(12.dp))
-                SettingsRow(onClick = onDurationClick) {
-                    Text(
-                        text = "Khoảng thời gian",
-                        color = Calm.Foreground,
-                        fontSize = 16.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "$snoozeDuration phút",
-                        color = Calm.Primary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = Calm.Primary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+        Spacer(modifier = Modifier.height(10.dp))
+        Box(Modifier.alpha(if (isSnoozeEnabled) 1f else 0.4f)) {
+            SettingsRow(onClick = onDurationClick, enabled = isSnoozeEnabled) {
+                Text(
+                    text = "Khoảng thời gian",
+                    style = StickerBody,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "$snoozeDuration phút ›",
+                    style = StickerBody,
+                    color = Sticker.Yellow,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
             }
         }
     }

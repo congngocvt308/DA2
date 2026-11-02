@@ -39,92 +39,62 @@ import com.cong.smartalarm.core.designsystem.theme.Calm
 import com.cong.smartalarm.core.designsystem.theme.SoftPressMillis
 
 /**
- * Bề mặt "soft UI" trên nền đêm: bóng tối mềm đổ xuống dưới, viền sáng rất mảnh phía trên
- * (như ánh trăng hắt lên mép) và dải lồi nhẹ, để thẻ nổi khỏi bầu trời mà không chói.
- * Khi nhấn, bóng thu lại (bề mặt "lún") trong [SoftPressMillis] — không nảy.
+ * Bề mặt "sticker" (thiết kế "Alarm Redesign"): nền phẳng, viền mực [StickerBorder] và bóng cứng
+ * lệch xuống phải, không nhoè. Khi nhấn, bề mặt trượt về phía bóng (bóng thu lại) trong [SoftPressMillis],
+ * như ấn một miếng dán xuống giấy.
  *
- * Hiệu năng: Outline, Paint và Brush được tạo một lần mỗi khi kích thước đổi (drawWithCache);
- * mỗi khung hình chỉ vẽ lại, và trạng thái nhấn chỉ được đọc ở pha vẽ nên không gây recompose.
+ * Hiệu năng: Outline được tạo một lần mỗi khi kích thước đổi (drawWithCache); trạng thái nhấn
+ * chỉ được đọc ở pha vẽ / layer nên không gây recompose.
  */
 
-/** Không phủ màu: giữ bề mặt trắng. */
+/** Không phủ màu: giữ màu thẻ mặc định. */
 val NoTint: Brush = SolidColor(Color.Transparent)
 
-/**
- * Hai bóng neumorphism vẽ phía sau bề mặt. [depth] = 1 khi nổi, 0 khi đã lún hết.
- * setShadowLayer với hình khối chỉ chạy trên canvas tăng tốc phần cứng từ API 28; máy cũ hơn dùng shadow thường.
- */
-internal fun Modifier.softShadows(shape: Shape, elevation: Dp, depth: () -> Float = { 1f }): Modifier =
-    if (elevation <= 0.dp) this
-    else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) this.shadow(
-        elevation * 0.6f, shape,
-        ambientColor = Calm.ShadowDark.copy(alpha = 0.25f),
-        spotColor = Calm.ShadowDark.copy(alpha = 0.35f)
-    )
-    else this.drawWithCache {
+/** Độ dày viền mực của mọi sticker. */
+val StickerBorder = 2.5.dp
+
+/** Độ lệch bóng cứng theo "độ nổi" cũ của soft UI: thẻ lớn 5dp, nút 4dp, chi tiết nhỏ 3dp. */
+internal fun stickerOffset(elevation: Dp): Dp = when {
+    elevation <= 0.dp -> 0.dp
+    elevation <= 6.dp -> 3.dp
+    elevation <= 10.dp -> 4.dp
+    else -> 5.dp
+}
+
+/** Bóng cứng màu mực vẽ phía sau bề mặt. [depth] = 1 khi nổi, 0 khi đã ấn hết. */
+internal fun Modifier.softShadows(shape: Shape, elevation: Dp, depth: () -> Float = { 1f }): Modifier {
+    val offset = stickerOffset(elevation)
+    if (offset <= 0.dp) return this
+    return this.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        val darkColor = Calm.ShadowDark.copy(alpha = 0.6f).toArgb()
-        // Trên nền tối, bóng sáng chỉ còn như một vầng rất nhạt — mạnh hơn sẽ thành vệt bẩn
-        val lightColor = Calm.ShadowLight.copy(alpha = 0.035f).toArgb()
-        val paint = Paint().also {
-            it.asFrameworkPaint().isAntiAlias = true
-            it.asFrameworkPaint().color = Calm.Background.toArgb()
-        }
-        val maxDistance = (elevation * 0.42f).toPx()
-        val maxBlur = (elevation * 1.25f).toPx()
+        val d = offset.toPx()
         onDrawBehind {
-            if (size.minDimension <= 0f) return@onDrawBehind
-            val d = depth()
-            val distance = maxDistance * (0.25f + 0.75f * d)
-            val blur = maxBlur * (0.4f + 0.6f * d)
-            val framework = paint.asFrameworkPaint()
-            drawIntoCanvas { canvas ->
-                framework.setShadowLayer(blur, distance * 0.4f, distance * 1.2f, darkColor)
-                canvas.drawOutline(outline, paint)
-                framework.setShadowLayer(blur, -distance * 0.4f, -distance, lightColor)
-                canvas.drawOutline(outline, paint)
-            }
+            val k = depth()
+            if (k > 0f) translate(d * k, d * k) { drawOutline(outline, Calm.ShadowDark) }
         }
     }
+}
 
-/** Lớp nền + màu phủ + dải lồi + viền của bề mặt; [press] (0..1) chỉ đọc khi vẽ. */
-private fun Modifier.softFace(shape: Shape, tint: Brush, press: () -> Float): Modifier = drawWithCache {
+/** Nền + màu phủ + viền mực của sticker. */
+private fun Modifier.softFace(shape: Shape, tint: Brush): Modifier = drawWithCache {
+    val stroke = StickerBorder.toPx()
     val outline = shape.createOutline(size, layoutDirection, this)
-    val stroke = 1.dp.toPx()
-    val convex = Brush.linearGradient(
-        0f to Color.White.copy(alpha = 0.05f),
-        0.5f to Color.Transparent,
-        1f to Calm.ShadowDark.copy(alpha = 0.18f),
-        start = Offset.Zero,
-        end = Offset(0f, size.height)
-    )
-    // Viền "ánh trăng": sáng ở mép trên, tan dần xuống dưới
-    val rimBrush = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.12f),
-        0.4f to Color.White.copy(alpha = 0.04f),
-        1f to Color.White.copy(alpha = 0.02f)
-    )
-    val canDrawRim = size.minDimension > stroke * 2
-    val rim = if (canDrawRim) {
-        // Viền vẽ lùi vào nửa nét để không bị cắt
-        val inner = Size(size.width - stroke, size.height - stroke)
-        shape.createOutline(inner, layoutDirection, this)
+    // Viền vẽ lùi vào nửa nét để không bị cắt
+    val inner = if (size.minDimension > stroke * 2) {
+        shape.createOutline(Size(size.width - stroke, size.height - stroke), layoutDirection, this)
     } else null
     onDrawBehind {
         drawOutline(outline, Calm.Surface)
         drawOutline(outline, tint)
-        drawOutline(outline, convex)
-        val p = press()
-        if (p > 0f) drawOutline(outline, Calm.ShadowDark.copy(alpha = 0.18f * p))
-        if (rim != null) translate(stroke / 2, stroke / 2) { drawOutline(rim, rimBrush, style = Stroke(stroke)) }
+        if (inner != null) translate(stroke / 2, stroke / 2) { drawOutline(inner, Calm.Border, style = Stroke(stroke)) }
     }
 }
 
 /**
- * Bề mặt nổi mềm.
+ * Bề mặt sticker.
  * @param cornerRadius bo góc; mặc định dạng viên thuốc. Bị bỏ qua nếu truyền [shape].
- * @param tint lớp màu phủ lên nền trắng (vd. nút màu chính).
- * @param onClick khác null thì bề mặt bấm được và lún xuống khi nhấn.
+ * @param tint màu nền thay cho thẻ mặc định (vd. nút màu chính).
+ * @param onClick khác null thì bề mặt bấm được và ấn xuống khi nhấn.
  */
 @Composable
 fun SoftSurface(
@@ -161,11 +131,17 @@ fun SoftSurface(
         )
     } else Modifier
 
+    val travel = stickerOffset(elevation)
     Box(
         modifier = modifier
+            .graphicsLayer {
+                val t = travel.toPx() * press.value
+                translationX = t
+                translationY = t
+            }
             .softShadows(surfaceShape, elevation) { 1f - press.value }
             .clip(surfaceShape)
-            .softFace(surfaceShape, tint) { press.value }
+            .softFace(surfaceShape, tint)
             .then(clickModifier),
         contentAlignment = contentAlignment,
         propagateMinConstraints = propagateMinConstraints,
@@ -173,7 +149,7 @@ fun SoftSurface(
     )
 }
 
-/** Nút nổi mềm: lún nhẹ khi nhấn (scale 0.98 + bóng thu lại), không nảy. */
+/** Nút sticker: ấn xuống về phía bóng khi nhấn, không nảy. */
 @Composable
 fun SoftSurfaceButton(
     onClick: () -> Unit,
@@ -186,14 +162,6 @@ fun SoftSurfaceButton(
     propagateMinConstraints: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val interaction = interactionSource ?: remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val press = animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = tween(SoftPressMillis),
-        label = "softPressScale"
-    )
-
     SoftSurface(
         shape = shape,
         tint = tint,
@@ -201,15 +169,10 @@ fun SoftSurfaceButton(
         onClick = onClick,
         enabled = enabled,
         role = Role.Button,
-        interactionSource = interaction,
+        interactionSource = interactionSource,
         indication = null,
         propagateMinConstraints = propagateMinConstraints,
-        modifier = modifier.graphicsLayer {
-            val s = 1f - 0.02f * press.value
-            scaleX = s
-            scaleY = s
-            alpha = if (enabled) 1f else 0.5f
-        },
+        modifier = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f },
         content = content
     )
 }

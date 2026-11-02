@@ -9,6 +9,12 @@ object NetworkConfig {
     /** Máy chủ AI trong mạng nội bộ — đổi thành IP máy chạy server của bạn. */
     const val AI_BASE_URL = "http://192.168.1.219:3000/"
 
+    /**
+     * Worker nhận clip đóng góp trên Cloudflare (thư mục alarm_contribution_worker). HTTPS bắt buộc vì là
+     * dữ liệu khuôn mặt. Đổi tên miền thì sửa ở đây; giữ dấu / ở cuối.
+     */
+    const val CONTRIBUTION_BASE_URL = "https://alarm-contribution.alarm-contribution-worker.workers.dev/"
+
     /** Phân tích tài liệu và sinh câu hỏi có thể chạy lâu. */
     const val TIMEOUT_SECONDS = 60L
 }

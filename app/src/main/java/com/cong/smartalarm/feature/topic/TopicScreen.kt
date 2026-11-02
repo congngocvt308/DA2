@@ -5,9 +5,26 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import com.cong.smartalarm.core.designsystem.component.SoftSurface
-import com.cong.smartalarm.core.designsystem.theme.Calm
 
-import com.cong.smartalarm.core.designsystem.component.CalmFloatingActionButton
+import com.cong.smartalarm.core.designsystem.component.SoftSurfaceButton
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerBorder
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerIconButton
+import com.cong.smartalarm.core.designsystem.component.StickerFabItem
+import com.cong.smartalarm.core.designsystem.component.StickerFabMenu
+import com.cong.smartalarm.core.designsystem.theme.Sticker
+import com.cong.smartalarm.navigation.BottomNavReserved
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
@@ -36,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cong.smartalarm.feature.topic.model.AiMatrixConfig
-import com.cong.smartalarm.core.designsystem.component.SearchableTopBar
 import kotlinx.coroutines.launch
 
 import android.view.ViewGroup
@@ -77,8 +93,7 @@ fun TopicScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            SearchableTopBar(
-                title = "Thư viện Chủ đề",
+            TopicHeader(
                 isSearching = isSearching,
                 searchQuery = searchQuery,
                 onSearchToggle = {
@@ -88,22 +103,19 @@ fun TopicScreen(
                         focusManager.clearFocus()
                     }
                 },
-                onQueryChange = { viewModel.onSearchQueryChange(it) },
-                onBackClick = null,
-                actions = {}
+                onQueryChange = { viewModel.onSearchQueryChange(it) }
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(top = 4.dp, bottom = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                contentPadding = PaddingValues(top = 18.dp, bottom = 180.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (topicList.isEmpty()) {
                     item {
                         Text(
                             text = "Không tìm thấy chủ đề nào phù hợp.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Sticker.Muted,
                             modifier = Modifier.fillMaxWidth().padding(top = 64.dp),
                             textAlign = TextAlign.Center
                         )
@@ -116,46 +128,28 @@ fun TopicScreen(
             }
         }
 
-        if (isFabMenuOpen) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    // Lớp phủ tím nhạt dịu thay cho nền đen
-                    .background(Calm.ShadowDark.copy(alpha = 0.55f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { isFabMenuOpen = false }
-            )
-        }
-
         AnimatedVisibility(
             visible = !isSearching,
             enter = fadeIn() + scaleIn(),
-            exit = fadeOut() + scaleOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 10.dp) // Gần hơn với Nav Bar
+            exit = fadeOut() + scaleOut()
         ) {
-            FabSpeedDial(
-                isMenuOpen = isFabMenuOpen,
-                onToggleMenu = { isFabMenuOpen = !isFabMenuOpen },
-                onAddNewTopic = {
-                    isFabMenuOpen = false
-                    showAddTopicDialog = true
-                },
-                onQuickTopicClick = {
-                    isFabMenuOpen = false
-                },
-                onAiClick = {
-                    isFabMenuOpen = false
-                    showAiDialog = true
-                },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 55.dp)
+            StickerFabMenu(
+                isOpen = isFabMenuOpen,
+                onToggle = { isFabMenuOpen = !isFabMenuOpen },
+                items = listOf(
+                    StickerFabItem("Chủ đề có sẵn", Sticker.Yellow, -3f) { isFabMenuOpen = false },
+                    StickerFabItem("Thêm chủ đề mới", Sticker.Peach, 2f) {
+                        isFabMenuOpen = false
+                        showAddTopicDialog = true
+                    },
+                    StickerFabItem("Tạo bằng AI", Sticker.Mint, -2f) {
+                        isFabMenuOpen = false
+                        showAiDialog = true
+                    }
+                ),
+                // Ngay trên thanh điều hướng (68dp, cách đáy 18dp)
+                contentPadding = PaddingValues(end = 22.dp, bottom = BottomNavReserved + 18.dp),
+                modifier = Modifier.navigationBarsPadding()
             )
         }
 
@@ -211,82 +205,59 @@ fun TopicScreen(
     }
 }
 
+/** Tiêu đề "Chủ đề" Baloo + nút kính lúp vuông; bấm kính lúp mở ô tìm sticker bên dưới. */
 @Composable
-private fun FabSpeedDial(
-    isMenuOpen: Boolean,
-    onToggleMenu: () -> Unit,
-    onAddNewTopic: () -> Unit,
-    onQuickTopicClick: () -> Unit,
-    onAiClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun TopicHeader(
+    isSearching: Boolean,
+    searchQuery: String,
+    onSearchToggle: () -> Unit,
+    onQueryChange: (String) -> Unit
 ) {
-    val rotation by animateFloatAsState(
-        targetValue = if (isMenuOpen) 45f else 0f,
-        label = "FabRotation"
-    )
-
-    Box(modifier = modifier.padding(16.dp)) {
-        AnimatedVisibility(
-            visible = isMenuOpen,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 70.dp)
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(isSearching) {
+        if (isSearching) focusRequester.requestFocus()
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            SoftSurface(
-                cornerRadius = 16.dp,
-                tint = SolidColor(Color.Transparent)
-            ) {
-                Column(modifier = Modifier.width(IntrinsicSize.Max)) {
-                    FabMenuItem(
-                        icon = Icons.Default.FlashOn,
-                        text = "Chủ đề có sẵn",
-                        onClick = onQuickTopicClick
-                    )
-                    FabMenuItem(
-                        icon = Icons.Filled.Style,
-                        text = "Thêm chủ đề mới",
-                        onClick = onAddNewTopic
-                    )
-                    FabMenuItem(
-                        icon = Icons.Filled.AutoAwesome,
-                        text = "Tạo bằng AI",
-                        onClick = onAiClick
-                    )
-                }
+            Text("Chủ đề", style = StickerDisplay, fontSize = 34.sp, lineHeight = 34.sp)
+            StickerIconButton(onClick = onSearchToggle) {
+                Icon(
+                    imageVector = if (isSearching) Icons.Filled.Close else Icons.Filled.Search,
+                    contentDescription = if (isSearching) "Đóng tìm kiếm" else "Tìm chủ đề",
+                    tint = Sticker.Cream
+                )
             }
         }
-
-        CalmFloatingActionButton(
-            onClick = onToggleMenu,
-            containerColor = MaterialTheme.colorScheme.primary,
-            shape = RoundedCornerShape(28.dp),
-            modifier = Modifier.size(56.dp).align(Alignment.BottomCenter)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "Tạo mới",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(32.dp).graphicsLayer { rotationZ = rotation }
+        AnimatedVisibility(visible = isSearching) {
+            BasicTextField(
+                value = searchQuery,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = StickerBody.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+                cursorBrush = SolidColor(Sticker.Yellow),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                modifier = Modifier
+                    .padding(top = 14.dp)
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .background(Sticker.Card, RoundedCornerShape(18.dp))
+                    .border(StickerBorder, Sticker.Ink, RoundedCornerShape(18.dp))
+                    .focusRequester(focusRequester),
+                decorationBox = { field ->
+                    Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
+                        if (searchQuery.isEmpty()) {
+                            Text("Tìm chủ đề", style = StickerBody, color = Sticker.Dim, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        }
+                        field()
+                    }
+                }
             )
         }
-    }
-}
-
-@Composable
-private fun FabMenuItem(
-    icon: ImageVector,
-    text: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-            .fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
-        Spacer(modifier = Modifier.width(16.dp))
-        Text(text = text, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     }
 }

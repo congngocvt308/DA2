@@ -1,16 +1,6 @@
 package com.cong.smartalarm.feature.alarmlist
 
-import androidx.compose.ui.graphics.graphicsLayer
-
-import com.cong.smartalarm.feature.alarmedit.AlarmSettingsViewModel
-import com.cong.smartalarm.feature.alarmedit.SoundSelectionDialog
-
-
-import com.cong.smartalarm.core.designsystem.component.CalmFloatingActionButton
-import com.cong.smartalarm.core.designsystem.component.SoftSurface
-import com.cong.smartalarm.core.designsystem.theme.Calm
-
-import com.cong.smartalarm.feature.alarmlist.AlarmCard
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,29 +15,50 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-import com.cong.smartalarm.navigation.Screen
+import com.cong.smartalarm.core.designsystem.component.SoftSurface
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerFabItem
+import com.cong.smartalarm.core.designsystem.component.StickerFabMenu
+import com.cong.smartalarm.core.designsystem.component.StickerIconButton
+import com.cong.smartalarm.core.designsystem.component.sticker
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 import com.cong.smartalarm.core.media.RingtoneUtils
 import com.cong.smartalarm.core.media.SoundPlayer
+import com.cong.smartalarm.feature.alarmedit.AlarmSettingsViewModel
+import com.cong.smartalarm.feature.alarmedit.SoundSelectionDialog
+import com.cong.smartalarm.navigation.BottomNavReserved
+import com.cong.smartalarm.navigation.Screen
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlarmScreen(
     viewModel: AlarmViewModel = viewModel(factory = AlarmViewModel.Factory),
@@ -59,7 +70,7 @@ fun AlarmScreen(
     val settingsUiState by settingsViewModel.uiState.collectAsStateWithLifecycle()
     val alarmList by viewModel.alarms.collectAsStateWithLifecycle()
     val currentSortType by viewModel.sortType.collectAsStateWithLifecycle()
-    val headerText by viewModel.timeUntilNextAlarms.collectAsStateWithLifecycle()
+    val nextAlarm by viewModel.nextAlarm.collectAsStateWithLifecycle()
     var isFabMenuOpen by remember { mutableStateOf(false) }
     var isMoreMenuOpen by remember { mutableStateOf(false) }
     var showQuickDialog by remember { mutableStateOf(false) }
@@ -68,91 +79,65 @@ fun AlarmScreen(
     DisposableEffect(Unit) {
         onDispose { previewPlayer.stop() }
     }
+    BackHandler(enabled = isFabMenuOpen) { isFabMenuOpen = false }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .clickable(enabled = isFabMenuOpen) { isFabMenuOpen = false }
-            .padding(top = 10.dp) // Giảm từ 50.dp xuống 10.dp để hợp với padding hệ thống
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 180.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            AlarmTopBar(
-                currentSortType = currentSortType,
-                isMenuOpen = isMoreMenuOpen,
-                onMenuClick = { isMoreMenuOpen = true },
-                onDismissMenu = { isMoreMenuOpen = false },
-                onSortDefault = { viewModel.setSortType(SortType.DEFAULT)},
-                onSortActive = { viewModel.setSortType(SortType.ACTIVE_FIRST)},
-                onDeleteInactive = { viewModel.deleteInactiveAlarms()}
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = headerText,
-                fontSize = 18.sp,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                items(items = alarmList, key = { it.id }) { alarm ->
-                    AlarmCard(
-                        alarmData = alarm,
-                        onToggle = { newState ->
-                            viewModel.toggleAlarm(alarm.id, newState)
-                        },
-                        onCardClick = {
-                            onNavigateToSettings(alarm.id)
-                        },
-                        onDelete = {
-                            viewModel.deleteAlarm(alarm.id)
-                        }
-                    )
-                }
+            item(key = "header") {
+                AlarmTopBar(onMenuClick = { isMoreMenuOpen = true })
+            }
+            item(key = "hero") {
+                NextAlarmHero(nextAlarm, Modifier.padding(bottom = 6.dp))
+            }
+            items(items = alarmList, key = { it.id }) { alarm ->
+                AlarmCard(
+                    alarmData = alarm,
+                    onToggle = { newState -> viewModel.toggleAlarm(alarm.id, newState) },
+                    onCardClick = { onNavigateToSettings(alarm.id) },
+                    onDelete = { viewModel.deleteAlarm(alarm.id) }
+                )
             }
         }
 
-        if (isFabMenuOpen) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Calm.ShadowDark.copy(alpha = 0.55f)) // lớp phủ tối khi mở menu
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { isFabMenuOpen = false }
+        StickerFabMenu(
+            isOpen = isFabMenuOpen,
+            onToggle = { isFabMenuOpen = !isFabMenuOpen },
+            items = listOf(
+                StickerFabItem("Báo thức nhanh", Sticker.Yellow, -3f) {
+                    isFabMenuOpen = false
+                    showQuickDialog = true
+                },
+                StickerFabItem("Báo thức", Sticker.Peach, 2f) {
+                    isFabMenuOpen = false
+                    onNavigateToSettings(-1)
+                }
+            ),
+            contentPadding = PaddingValues(end = 22.dp, bottom = BottomNavReserved + 18.dp),
+            modifier = Modifier.navigationBarsPadding()
+        )
+
+        if (isMoreMenuOpen) {
+            AlarmMoreMenu(
+                currentSortType = currentSortType,
+                onDismiss = { isMoreMenuOpen = false },
+                onSort = {
+                    viewModel.setSortType(it)
+                    isMoreMenuOpen = false
+                },
+                onOpenContribution = {
+                    isMoreMenuOpen = false
+                    navController.navigate(Screen.CONTRIBUTION)
+                },
+                onDeleteInactive = {
+                    viewModel.deleteInactiveAlarms()
+                    isMoreMenuOpen = false
+                }
             )
         }
-
-        FabSpeedDial(
-            isMenuOpen = isFabMenuOpen,
-            onToggleMenu = { isFabMenuOpen = !isFabMenuOpen },
-            onAddNewAlarm = {
-                isFabMenuOpen = false
-                onNavigateToSettings(-1)
-            },
-            onQuickAlarmClick = {
-                isFabMenuOpen = false
-                showQuickDialog = true
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 65.dp) // Gần hơn với Nav Bar
-        )
 
         if (showQuickDialog) {
             QuickAlarmDialog(
@@ -168,27 +153,21 @@ fun AlarmScreen(
                     previewPlayer.stop()
                 },
                 onSave = { minutes ->
-                    // BƯỚC QUAN TRỌNG:
-                    // 1. Cập nhật thời gian vào SettingsViewModel
+                    // Mượn SettingsViewModel: đặt giờ = bây giờ + minutes rồi lưu như báo thức thường
                     settingsViewModel.setupQuickAlarm(minutes)
-                    // 2. Gọi hàm save có sẵn của SettingsViewModel
                     settingsViewModel.saveAlarm()
-
                     showQuickDialog = false
                     previewPlayer.stop()
-                    // 3. Có thể gọi alarmViewModel.refresh() nếu cần cập nhật danh sách ngay
                 }
             )
         }
 
         if (showSoundDialog) {
-            // Tái sử dụng Dialog chọn nhạc, truyền callback vào settingsViewModel
             SoundSelectionDialog(
                 currentUri = settingsUiState.ringtoneUri,
                 currentVolume = settingsUiState.volume,
                 onDismiss = { showSoundDialog = false },
                 onConfirm = { newUri ->
-                    // Cập nhật vào ViewModel "mượn"
                     settingsViewModel.updateRingtone(newUri)
                     showSoundDialog = false
                 }
@@ -198,182 +177,118 @@ fun AlarmScreen(
 }
 
 @Composable
-private fun AlarmTopBar(
-    currentSortType: SortType,
-    isMenuOpen: Boolean,
-    onMenuClick: () -> Unit,
-    onDismissMenu: () -> Unit,
-    onSortDefault: () -> Unit,
-    onSortActive: () -> Unit,
-    onDeleteInactive: () -> Unit
-) {
+private fun AlarmTopBar(onMenuClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .height(56.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "Báo thức",
-            fontSize = 20.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold
-        )
-
-        Box {
-            IconButton(onClick = onMenuClick) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "Tùy chọn",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            DropdownMenu(
-                expanded = isMenuOpen,
-                onDismissRequest = onDismissMenu,
-                offset = DpOffset(x = 0.dp, y = 0.dp),
-                modifier = Modifier.background(MaterialTheme.colorScheme.surface)
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Sắp xếp", color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp) },
-                    onClick = {},
-                    trailingIcon = { Icon(Icons.Default.Sort, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(15.dp)) }
-                )
-
-                DropdownMenuItem(
-                    text = { Text("Mặc định", color = MaterialTheme.colorScheme.onSurface) },
-                    onClick = {
-                        onSortDefault()
-                        onDismissMenu()
-                    },
-                    trailingIcon = {
-                        if(currentSortType == SortType.DEFAULT)
-                            Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
-                        else null
-                    }
-                )
-
-                DropdownMenuItem(
-                    text = { Text("Đang hoạt động trước", color = MaterialTheme.colorScheme.onSurface) },
-                    onClick = {
-                        onSortActive()
-                        onDismissMenu()
-                    },
-                    trailingIcon = {
-                        if(currentSortType == SortType.ACTIVE_FIRST)
-                            Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
-                        else null
-                    }
-                )
-
-                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-
-                DropdownMenuItem(
-                    text = { Text("Xóa báo thức không hoạt động", color = Calm.Destructive) },
-                    onClick = {
-                        onDeleteInactive()
-                        onDismissMenu()
-                    },
-                    trailingIcon = { Icon(Icons.Default.Delete, null, tint = Calm.Destructive)}
-                )
+        Text("Báo thức", style = StickerDisplay, fontSize = 34.sp, lineHeight = 34.sp)
+        StickerIconButton(
+            onClick = onMenuClick,
+            modifier = Modifier.semantics { contentDescription = "Tùy chọn" }
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(3) { Box(Modifier.size(4.dp).background(Sticker.Cream, CircleShape)) }
             }
         }
     }
 }
 
+/** Menu ⋮: thẻ sticker góc phải trên, lớp tối phủ cả màn (kể cả thanh điều hướng). */
 @Composable
-fun FabSpeedDial(
-    isMenuOpen: Boolean,
-    onToggleMenu: () -> Unit,
-    onAddNewAlarm: () -> Unit,
-    onQuickAlarmClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun AlarmMoreMenu(
+    currentSortType: SortType,
+    onDismiss: () -> Unit,
+    onSort: (SortType) -> Unit,
+    onOpenContribution: () -> Unit,
+    onDeleteInactive: () -> Unit
 ) {
-    val rotation by animateFloatAsState(
-        targetValue = if (isMenuOpen) 45f else 0f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-        label = "FabRotation"
-    )
-
-    Box(
-        modifier = modifier.padding(16.dp)
+    Popup(
+        popupPositionProvider = FullScreenPosition,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
     ) {
-        AnimatedVisibility(
-            visible = isMenuOpen,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 }),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it / 2 }),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 70.dp)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Sticker.Scrim)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
         ) {
-            SoftSurface(
-                cornerRadius = 16.dp
+            Column(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 72.dp, end = 20.dp)
+                    .width(284.dp)
+                    .sticker(RoundedCornerShape(24.dp), Sticker.Card)
+                    // Chặn chạm xuyên xuống lớp tối
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.width(250.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    FabMenuItem(
-                        Icons.Default.FlashOn,
-                        "Báo thức nhanh",
-                        onClick ={
-                            onToggleMenu()
-                            onQuickAlarmClick()
-                        }
-                    )
-
-                    FabMenuItem(
-                        Icons.Default.Alarm,
-                        "Báo thức",
-                        onClick = {
-                            onToggleMenu()
-                            onAddNewAlarm()
-                        }
-                    )
+                Text(
+                    "SẮP XẾP",
+                    style = StickerBody,
+                    color = Sticker.Muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 6.dp)
+                )
+                listOf(SortType.DEFAULT to "Mặc định", SortType.ACTIVE_FIRST to "Đang hoạt động trước").forEach { (type, label) ->
+                    val selected = currentSortType == type
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) Sticker.Yellow else Sticker.Card)
+                            .selectable(selected = selected, role = Role.RadioButton) { onSort(type) }
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val color = if (selected) Sticker.InkText else Sticker.Cream
+                        Text(label, style = StickerBody, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        if (selected) Text("✓", style = StickerBody, color = color, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
+                Box(
+                    Modifier
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(Sticker.Ink.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
+                )
+                MenuRow("Đóng góp dữ liệu", Sticker.Cream, FontWeight.SemiBold, onOpenContribution)
+                MenuRow("Xóa báo thức không hoạt động", Sticker.Coral, FontWeight.Bold, onDeleteInactive)
             }
-        }
-
-        CalmFloatingActionButton(
-            onClick = onToggleMenu,
-            containerColor = MaterialTheme.colorScheme.primary,
-            shape = RoundedCornerShape(28.dp),
-            modifier = Modifier
-                .size(56.dp)
-                .align(Alignment.BottomCenter)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "Tạo mới",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier
-                    .size(32.dp)
-                    .graphicsLayer { rotationZ = rotation }
-            )
         }
     }
 }
 
 @Composable
-fun FabMenuItem(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    text: String,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
+private fun MenuRow(text: String, color: Color, weight: FontWeight, onClick: () -> Unit) {
+    Box(
+        Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.CenterStart
     ) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(25.dp))
-
-        Spacer(modifier = Modifier.width(15.dp))
-
-        Text(text, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp)
+        Text(text, style = StickerBody, color = color, fontSize = 15.sp, fontWeight = weight)
     }
+}
+
+/** Đặt popup ở góc trên trái cửa sổ để lớp tối phủ hết màn. */
+private object FullScreenPosition : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset = IntOffset.Zero
 }

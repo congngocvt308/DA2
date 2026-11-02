@@ -36,8 +36,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.cong.smartalarm.core.designsystem.component.CalmButton
-import com.cong.smartalarm.feature.smile.CustomPaintProgressBar
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerBorder
+import com.cong.smartalarm.core.designsystem.component.StickerButton
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerIconButton
+import com.cong.smartalarm.core.designsystem.theme.Sticker
+import com.cong.smartalarm.feature.smile.FaceGuide
+import com.cong.smartalarm.feature.smile.HoldBar
 import java.io.File
 import java.io.FileOutputStream
 
@@ -112,51 +124,63 @@ private fun BackgroundEditorContent(
                 }
             }
 
-            // 2. OVERLAY TĨNH (NHƯ FACE MISSION SCREEN)
+            // Màn thử thách phủ lớp tối lên ảnh nền riêng -> xem trước đúng như lúc reo
+            Box(Modifier.fillMaxSize().background(Sticker.Deep.copy(alpha = 0.55f)))
+
+            // 2. OVERLAY TĨNH: dựng lại bố cục màn nhiệm vụ cười (không bắt chạm để vẫn kéo / zoom được ảnh)
             Column(
-                modifier = Modifier.fillMaxSize().padding(top = 50.dp, bottom = 40.dp, start = 32.dp, end = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, top = 64.dp, bottom = 100.dp)
             ) {
-                // Header Clock
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("07:30", color = Color.White.copy(alpha = 0.9f), fontSize = 76.sp, fontWeight = FontWeight.Bold)
-                    Text("Thứ Hai, 24 tháng 7", color = Color.White.copy(alpha = 0.7f), fontSize = 18.sp)
-                }
-
-                Spacer(modifier = Modifier.height(80.dp))
-
-                // Khung Camera Tĩnh
+                Text("Cười lên nào!", style = StickerDisplay, fontSize = 28.sp, lineHeight = 30.sp)
+                Text(
+                    "Kéo, chụm hai ngón để chỉnh ảnh nền.",
+                    style = StickerBody,
+                    color = Sticker.Lavender,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
                 Box(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .aspectRatio(0.9f)
-                        .background(Color.Black.copy(alpha = 0.25f), RoundedCornerShape(40.dp))
-                        .border(2.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(40.dp)),
+                        .padding(top = 12.dp)
+                        .wrapContentSize()
+                        .aspectRatio(3f / 4f, matchHeightConstraintsFirst = true)
+                        .border(StickerBorder, Sticker.Ink, RoundedCornerShape(32.dp))
+                        .background(Sticker.Deep.copy(alpha = 0.35f), RoundedCornerShape(32.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("XEM TRƯỚC VỊ TRÍ MẶT", color = Color.White, fontSize = 14.sp)
+                    FaceGuide(Modifier.size(width = 160.dp, height = 210.dp))
+                    Text(
+                        "camera trước",
+                        style = StickerBody,
+                        color = Sticker.Dim,
+                        fontSize = 12.sp,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)
+                    )
                 }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // Progress Bar Tĩnh
-                Text("Cười tươi để kiểm tra", color = Color.White, modifier = Modifier.padding(bottom = 16.dp))
-                CustomPaintProgressBar(progress = 0.6f, modifier = Modifier.fillMaxWidth().height(74.dp))
+                HoldBar(progress = 0.6f, seconds = 3, modifier = Modifier.padding(top = 12.dp))
             }
 
             // 3. NÚT BACK (Góc Top Left)
-            IconButton(
+            StickerIconButton(
                 onClick = onDismiss,
                 modifier = Modifier
-                    .padding(top = 40.dp, start = 16.dp)
                     .align(Alignment.TopStart)
-                    .background(Color.Black.copy(alpha = 0.3f), CircleShape)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp, start = 20.dp)
+                    .semantics { contentDescription = "Quay lại" }
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại", tint = Color.White)
+                Text("←", style = StickerBody, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
 
             // 4. NÚT LƯU (Dưới cùng)
-            CalmButton(
+            StickerButton(
+                text = "Lưu vị trí",
                 onClick = {
                     if (originalBitmap != null && containerSize != IntSize.Zero) {
                         val resultPath = saveTransformedBitmap(context, originalBitmap, scale, offset, containerSize)
@@ -164,15 +188,10 @@ private fun BackgroundEditorContent(
                     }
                 },
                 modifier = Modifier
-                    .fillMaxWidth()
                     .align(Alignment.BottomCenter)
-                    .padding(24.dp)
-                    .height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                shape = RoundedCornerShape(28.dp)
-            ) {
-                Text("Lưu vị trí")
-            }
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
+            )
         }
     }
 }

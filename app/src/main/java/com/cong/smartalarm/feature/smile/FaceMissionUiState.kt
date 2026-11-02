@@ -2,6 +2,15 @@ package com.cong.smartalarm.feature.smile
 
 import android.graphics.PointF
 
+/** Các điểm mốc phụ cho filter cún: mũi, 2 má, 2 khóe miệng (tọa độ pixel thô trên ảnh camera). */
+data class FaceExtraPoints(
+    val noseBase: PointF? = null,
+    val leftCheek: PointF? = null,
+    val rightCheek: PointF? = null,
+    val mouthLeft: PointF? = null,
+    val mouthRight: PointF? = null
+)
+
 data class FaceMissionUiState(
     val progress: Float = 0f,
     val isWarning: Boolean = false,
@@ -12,6 +21,7 @@ data class FaceMissionUiState(
     val leftEyePoint: PointF? = null,
     val rightEyePoint: PointF? = null,
     val mouthPoint: PointF? = null,
+    val extraPoints: FaceExtraPoints = FaceExtraPoints(),
 
     // Trạng thái mắt/miệng (Bổ sung thêm tách riêng 2 mắt nếu cần)
     val isEyeOpenValid: Boolean = false,   // Trạng thái mắt mở chung (hoặc mắt trái)

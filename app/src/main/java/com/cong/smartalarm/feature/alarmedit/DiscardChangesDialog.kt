@@ -1,79 +1,37 @@
-package com.cong.smartalarm.feature.alarmedit
+package com.cong.smartalarm.feature.alarmedit
 
-import com.cong.smartalarm.core.designsystem.component.CalmCard
-import com.cong.smartalarm.core.designsystem.component.CalmButton
-
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerSheet
+import com.cong.smartalarm.core.designsystem.component.StickerSheetActions
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 
+/** Bottom sheet hỏi lại trước khi bỏ các thay đổi chưa lưu. */
 @Composable
 fun DiscardChangesDialog(
     onDismissRequest: () -> Unit,
     onConfirmDiscard: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismissRequest) {
-        CalmCard(
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Hủy thay đổi?",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = "Bạn có chắc muốn thoát không? Mọi thay đổi chưa lưu sẽ bị mất.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 16.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    CalmButton(
-                        onClick = onDismissRequest,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Text("Quay lại", color = MaterialTheme.colorScheme.onSurface)
-                    }
-
-                    Spacer(modifier = Modifier.width(12.dp))
-
-                    CalmButton(
-                        onClick = onConfirmDiscard,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Text("Thoát", color = MaterialTheme.colorScheme.onError, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
+    StickerSheet(onDismissRequest = onDismissRequest, title = "Hủy thay đổi?") {
+        Text(
+            "Bạn có chắc muốn thoát không? Mọi thay đổi chưa lưu sẽ bị mất.",
+            style = StickerBody,
+            color = Sticker.Lavender,
+            fontSize = 15.sp,
+            lineHeight = 23.sp,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+        StickerSheetActions(
+            secondary = "Quay lại",
+            onSecondary = onDismissRequest,
+            primary = "Thoát",
+            onPrimary = onConfirmDiscard,
+            primaryColor = Sticker.Coral
+        )
     }
 }

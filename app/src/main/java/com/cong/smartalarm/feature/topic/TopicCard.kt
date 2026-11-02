@@ -1,75 +1,85 @@
 package com.cong.smartalarm.feature.topic
 
-
-import com.cong.smartalarm.core.designsystem.component.CalmCard
-import com.cong.smartalarm.core.designsystem.theme.Calm
-
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cong.smartalarm.core.database.model.TopicData
+import com.cong.smartalarm.core.designsystem.component.SoftSurface
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 
+/** Thẻ chủ đề sticker tím oải hương: ô chữ cái đầu nghiêng, tên Baloo, số câu hỏi. */
 @Composable
 fun TopicCard(
     topic: TopicData,
     onClick: () -> Unit
 ) {
-    CalmCard(
+    SoftSurface(
         onClick = onClick,
+        role = Role.Button,
+        shape = RoundedCornerShape(26.dp),
+        tint = SolidColor(Sticker.Lilac),
+        contentAlignment = Alignment.CenterStart,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Calm.Surface
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 8.dp,
-            pressedElevation = 2.dp
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = Calm.Border
-        )
+            .padding(horizontal = 20.dp)
     ) {
         Row(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .rotate(-6f)
+                    .background(Sticker.InkText, RoundedCornerShape(18.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = topic.name.trim().take(1).uppercase().ifEmpty { "?" },
+                    style = StickerDisplay,
+                    color = Sticker.Lilac,
+                    fontSize = 32.sp
+                )
+            }
+            Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = topic.name,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = StickerDisplay,
+                    color = Sticker.InkText,
+                    fontSize = 22.sp,
+                    lineHeight = 24.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
                 Text(
                     text = "${topic.questionCount} câu hỏi",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = StickerBody,
+                    color = Sticker.InkText.copy(alpha = 0.7f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = "Xem chi tiết",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            Text(
+                text = "›",
+                style = StickerBody,
+                color = Sticker.InkText,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(end = 6.dp)
             )
         }
     }

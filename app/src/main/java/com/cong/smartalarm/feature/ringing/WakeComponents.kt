@@ -37,22 +37,28 @@ fun Modifier.wakeSky(): Modifier = background(
     Brush.verticalGradient(0f to Wake.SkyTop, 0.55f to Wake.SkyMid, 1f to Wake.SkyBottom)
 )
 
-/** Màu thanh hệ thống trước khi màn sáng đầu tiên mở, kèm số màn sáng đang mở trên cửa sổ đó. */
+/** Màu thanh hệ thống trước khi màn đánh thức đầu tiên mở, kèm số màn đang giữ thanh trên cửa sổ đó. */
 private class SavedBars(val status: Int, val nav: Int, val lightStatus: Boolean, val lightNav: Boolean) {
     var users = 0
 }
 
 private val savedBars = WeakHashMap<Window, SavedBars>()
 
+/** Thanh hệ thống sáng của màn hoàn thành (trời kem đào). */
+@Composable
+fun LightSystemBars(top: Color = Wake.SkyTop, bottom: Color = Wake.SkyBottom) =
+    WakeSystemBars(top, bottom, lightStatus = true, lightNav = true)
+
 /**
- * Activity chứa màn reo còn có quiz / quét mặt nền tối, nên chỉ đổi thanh hệ thống sang sáng
- * khi màn này đang hiện và trả lại như cũ khi rời đi.
- * Đếm số màn sáng đang mở: khi màn reo chuyển sang màn hoàn thành, màn mới vào trước màn cũ rời đi,
- * nên chỉ trả màu cũ khi màn sáng cuối cùng đóng.
+ * Activity chứa màn reo còn có quiz / quét mặt theo màu chung của app, nên chỉ đổi thanh hệ thống
+ * khi màn đánh thức đang hiện và trả lại như cũ khi rời đi.
+ * Đếm số màn đang giữ thanh hệ thống: khi màn reo chuyển sang màn hoàn thành, màn mới vào trước màn cũ rời đi,
+ * nên chỉ trả màu cũ khi màn cuối cùng đóng.
+ * @param lightStatus true = biểu tượng thanh trạng thái tối (đặt trên nền sáng).
  */
 @Suppress("DEPRECATION") // statusBarColor: Android 15+ tự vẽ sau thanh hệ thống, khi đó chỉ còn đổi màu icon
 @Composable
-fun LightSystemBars(top: Color = Wake.SkyTop, bottom: Color = Wake.SkyBottom) {
+fun WakeSystemBars(top: Color, bottom: Color, lightStatus: Boolean, lightNav: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
     DisposableEffect(view) {
@@ -69,8 +75,8 @@ fun LightSystemBars(top: Color = Wake.SkyTop, bottom: Color = Wake.SkyBottom) {
         saved.users++
         window.statusBarColor = top.toArgb()
         window.navigationBarColor = bottom.toArgb()
-        controller.isAppearanceLightStatusBars = true
-        controller.isAppearanceLightNavigationBars = true
+        controller.isAppearanceLightStatusBars = lightStatus
+        controller.isAppearanceLightNavigationBars = lightNav
         onDispose {
             saved.users--
             if (saved.users == 0) {
@@ -84,7 +90,7 @@ fun LightSystemBars(top: Color = Wake.SkyTop, bottom: Color = Wake.SkyBottom) {
     }
 }
 
-/** Nút viên thuốc dùng chung cho hai màn: nền đặc hoặc chỉ có viền. */
+/** Nút viên thuốc của màn hoàn thành: nền đặc hoặc chỉ có viền. */
 @Composable
 fun WakePillButton(
     onClick: () -> Unit,
@@ -109,4 +115,3 @@ fun WakePillButton(
     }
 }
 
-internal val WakeButtonOutline = BorderStroke(2.dp, Wake.Outline)

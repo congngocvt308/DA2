@@ -28,6 +28,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
+import com.cong.smartalarm.domain.ClipKind
+import com.cong.smartalarm.domain.LightLevel
+import com.cong.smartalarm.feature.contribution.CaptureScreen
+import com.cong.smartalarm.feature.contribution.ContributionScreen
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -169,6 +173,24 @@ fun MainScreen(initialExternalRoute: String? = null) {
                     MemoryMuseumScreen(
                         onBackClick = { navController.popBackStack() }
                     )
+                }
+
+                composable(Screen.CONTRIBUTION) {
+                    ContributionScreen(
+                        onBack = { navController.popBackStack() },
+                        onCapture = { kind, level ->
+                            navController.navigate(Screen.contributionCaptureRoute(kind.id, level.id))
+                        },
+                        onHome = { navController.popBackStack(Screen.ALARM_TAB, inclusive = false) }
+                    )
+                }
+
+                composable(Screen.CONTRIBUTION_CAPTURE) { entry ->
+                    val kind = ClipKind.of(entry.arguments?.getString("kind").orEmpty())
+                    val level = LightLevel.of(entry.arguments?.getString("level").orEmpty())
+                    if (kind != null && level != null) {
+                        CaptureScreen(kind, level, onDone = { navController.popBackStack() })
+                    }
                 }
 
                 composable(Screen.QUIZ_SCREEN) {

@@ -4,64 +4,103 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Token màu "Đêm → Bình minh" (UI UX Pro Max – Alarm & World Clock: nền tối, điểm nhấn hổ phách,
- * tránh nền trắng thuần). App được mở chủ yếu lúc tối trước khi ngủ, nên nền xanh đêm dịu mắt;
- * hổ phách là màu nắng sớm cho hành động chính; chàm gợi đêm cho phần phụ.
- * Riêng màn chuông reo dùng bộ [Dawn] sáng ấm để đánh thức.
+ * Token màu "Đêm → bình minh — sticker" (thiết kế "Alarm Redesign" 1b): nền tím đêm ngả hồng ở đáy,
+ * thẻ tím than viền mực dày + bóng cứng lệch, vàng nắng cho hành động chính, tím oải hương / đào / bạc hà
+ * làm màu phụ. Bảng chi tiết của phong cách nằm ở [Sticker]; Calm giữ tên cũ để mọi màn đổi theo.
  *
- * Mọi cặp chữ / nền đạt ≥ 4.5:1. Trên nền hổ phách / xanh lá / đỏ, chữ phải là màu On* (tối).
- * Màn hình chỉ dùng token (hoặc MaterialTheme.colorScheme), không viết Color(0x…) trực tiếp.
+ * Trên nền vàng / tím nhạt / bạc hà / đỏ san hô, chữ phải là màu On* (mực tối).
  */
 object Calm {
-    /** Hổ phách: nút chính, công tắc bật, tab đang chọn, giờ cần nhấn mạnh. */
-    val Primary = Color(0xFFF59E0B)
+    /** Vàng nắng: nút chính, công tắc bật, tab đang chọn. */
+    val Primary = Sticker.Yellow
     /** Chữ / biểu tượng đặt trên nền [Primary]. */
-    val OnPrimary = Color(0xFF0F172A)
+    val OnPrimary = Sticker.InkText
     /** Chữ đặt trên nền sáng có sẵn (giấy ảnh polaroid, khung ảnh pastel). */
-    val OnLight = Color(0xFF0F172A)
+    val OnLight = Sticker.InkText
 
-    /** Chữ chính. */
-    val Foreground = Color(0xFFF1F5F9)
+    /** Chữ chính (kem). */
+    val Foreground = Sticker.Cream
     /** Chữ phụ. */
-    val MutedForeground = Color(0xFF94A3B8)
+    val MutedForeground = Sticker.Muted
 
-    /** Chàm: điểm nhấn phụ, cột biểu đồ, đầu dải gradient. */
-    val Accent = Color(0xFF818CF8)
+    /** Tím oải hương: điểm nhấn phụ, cột biểu đồ. */
+    val Accent = Sticker.Lilac
     /** Viền chọn, rãnh trống, chỉ báo phụ. Không dùng làm màu chữ. */
-    val Subtle = Color(0xFF334155)
-    /** Nền nổi hơn thẻ một bậc: chip, ô, hàng được chọn. */
-    val Raised = Color(0xFF273449)
+    val Subtle = Sticker.Faint
+    /** Ô / hàng lõm bên trong thẻ. */
+    val Raised = Sticker.Deep
 
-    /** Xanh lá: thành công, đạt mục tiêu (tô nền / biểu tượng). */
-    val Wellness = Color(0xFF34D399)
-    /** Chữ xanh lá trên nền tối. */
-    val WellnessText = Color(0xFF34D399)
-    val WellnessMist = Color(0xFF133A33)
-    /** Chữ / biểu tượng đặt trên nền [Wellness]. */
-    val OnWellness = Color(0xFF052E22)
+    /** Bạc hà: thành công, đạt mục tiêu. */
+    val Wellness = Sticker.Mint
+    val WellnessText = Sticker.Mint
+    val WellnessMist = Color(0xFF1F3B44)
+    val OnWellness = Sticker.InkText
 
     /** Nền màn hình. */
-    val Background = Color(0xFF0F172A)
+    val Background = Color(0xFF1F1A42)
     /** Thẻ, dialog, thanh điều hướng. */
-    val Surface = Color(0xFF1E293B)
+    val Surface = Sticker.Card
     /** Rãnh công tắc tắt, thanh tiến độ trống. */
-    val Muted = Color(0xFF1B2538)
-    val Border = Color(0xFF2A3A52)
+    val Muted = Sticker.Track
+    /** Viền mực của sticker. */
+    val Border = Sticker.Ink
 
-    /** Đỏ (chữ, biểu tượng, nền nút xoá). */
-    val Destructive = Color(0xFFF87171)
-    val DestructiveMist = Color(0xFF3A1D24)
-    /** Chữ / biểu tượng đặt trên nền [Destructive]. */
-    val OnDestructive = Color(0xFF450A0A)
+    /** Đỏ san hô (chữ, biểu tượng, nền nút xoá). */
+    val Destructive = Sticker.Coral
+    val DestructiveMist = Color(0xFF45253F)
+    val OnDestructive = Sticker.InkText
 
-    /** Vàng cảnh báo nhẹ (đủ sáng để làm chữ trên nền tối). */
-    val Warm = Color(0xFFFBBF24)
-    val WarmMist = Color(0xFF3A2E12)
+    val Warm = Sticker.Yellow
+    val WarmMist = Color(0xFF3D3352)
 
-    /** Bóng của bề mặt nổi trên nền tối. */
-    val ShadowDark = Color(0xFF020617)
-    /** Viền sáng rất mảnh phía trên bề mặt (ánh trăng). */
+    /** Bóng cứng của sticker. */
+    val ShadowDark = Sticker.Ink
     val ShadowLight = Color(0xFFFFFFFF)
+}
+
+/** Bảng màu đầy đủ của phong cách sticker (thiết kế "AlarmAppB"). */
+object Sticker {
+    /** Viền + bóng cứng. */
+    val Ink = Color(0xFF0C0A1C)
+    /** Chữ trên nền sáng, nền thanh điều hướng, ô lõm. */
+    val InkText = Color(0xFF14112A)
+    val Deep = Color(0xFF14112A)
+    val Cream = Color(0xFFFFF6EC)
+    val Muted = Color(0xFFB4ACD0)
+    /** Chữ phụ sáng hơn trên nền gradient. */
+    val Lavender = Color(0xFFD9D0F5)
+    /** Số phụ của bánh xe giờ, chữ gợi ý. */
+    val Dim = Color(0xFF8C84B0)
+    val Wheel = Color(0xFF7E74AE)
+
+    val Yellow = Color(0xFFFFD66B)
+    val YellowShine = Color(0xFFFFF1C2)
+    /** Chữ ngày tắt trên thẻ vàng. */
+    val YellowDim = Color(0xFF9A8440)
+    val Peach = Color(0xFFFF9F7A)
+    val Lilac = Color(0xFFB9A6FF)
+    val Mint = Color(0xFF7FE0B5)
+    val Coral = Color(0xFFFF8A7A)
+
+    /** Thẻ thường. */
+    val Card = Color(0xFF2A2452)
+    /** Nút vuông nhỏ (⋮, ×, kính lúp). */
+    val Button = Color(0xFF2E2857)
+    /** Thẻ báo thức đang tắt. */
+    val CardOff = Color(0xFF221E40)
+    /** Rãnh công tắc tắt, ô trống. */
+    val Track = Color(0xFF3A3466)
+    val Faint = Color(0xFF5A5390)
+    val Slot = Color(0xFF4A4380)
+
+    /** Bầu trời nền: tím đêm trên cùng → hồng mận ở đáy. */
+    val SkyTop = Color(0xFF14122B)
+    val SkyMid = Color(0xFF1F1A42)
+    val SkyLow = Color(0xFF3A2853)
+    val SkyBottom = Color(0xFF5E3B58)
+
+    /** Lớp tối dưới menu / bottom sheet. */
+    val Scrim = Color(0xA6080614)
 }
 
 /** Bộ màu sáng ấm chỉ dành cho màn chuông reo (bầu trời bình minh). */
@@ -111,20 +150,54 @@ object Wake {
     val Outline = Color(0xFFE8CDB0)
 }
 
+/** Màn Đóng góp dữ liệu (thiết kế "Dong gop du lieu v2", oklch đổi sang sRGB). */
+object Contribute {
+    val Background = Color(0xFF090E1F)
+    /** Thẻ đo ánh sáng, nền thanh tab. */
+    val Surface = Color(0xFF141A2B)
+    val Text = Color(0xFFFFFFFF)
+    val Muted = Color(0xFF9CA4B8)
+    val Hairline = Color(0x14FFFFFF)
+    /** Vàng: số mục còn lại, tab đang chọn, nút chính. */
+    val Accent = Color(0xFFFFC73A)
+    /** Chữ đặt trên nền [Accent]. */
+    val OnAccent = Color(0xFF0E1528)
+    val TabText = Color(0xFFB5BED2)
+    /** Ô nhỏ của hàng mức sáng đang thu gọn, nút gửi khi chưa có clip. */
+    val Raised = Color(0xFF232A3D)
+    val Zero = Color(0xFF788093)
+    val Empty = Color(0x24FFFFFF)
+    val Ok = Color(0xFF56DB8F)
+    val Warn = Color(0xFFFFBB49)
+    val Danger = Color(0xFFFF8689)
+    /** Vùng sọc "ngoài phạm vi" ở cuối thanh đo sáng. */
+    val StripeLight = Color(0xFF6C6F7E)
+    val StripeDark = Color(0xFF3B3E4B)
+    /** Lớp tối phủ quanh khung oval trên camera. */
+    val Dim = Color(0x66030511)
+
+    val Day = Color(0xFFFFC73A)
+    val DayBg = Color(0xFF4A2F00)
+    val Dusk = Color(0xFFFE8674)
+    val DuskBg = Color(0xFF4E201E)
+    val Night = Color(0xFFAA9AFC)
+    val NightBg = Color(0xFF2B2654)
+}
+
 internal val CalmColorScheme = darkColorScheme(
     primary = Calm.Primary,
     onPrimary = Calm.OnPrimary,
-    primaryContainer = Color(0xFF3B3220),
-    onPrimaryContainer = Color(0xFFFDE68A),
+    primaryContainer = Color(0xFF4A3E2C),
+    onPrimaryContainer = Sticker.YellowShine,
     secondary = Calm.Accent,
     onSecondary = Calm.OnPrimary,
-    secondaryContainer = Color(0xFF2E3463),
-    onSecondaryContainer = Color(0xFFE0E7FF),
+    secondaryContainer = Sticker.Track,
+    onSecondaryContainer = Sticker.Lavender,
     tertiary = Calm.WellnessText,
     onTertiary = Calm.OnWellness,
     tertiaryContainer = Calm.WellnessMist,
-    onTertiaryContainer = Color(0xFFA7F3D0),
-    // Trong suốt để thấy bầu trời đêm của CalmBackground phía sau Scaffold
+    onTertiaryContainer = Sticker.Mint,
+    // Trong suốt để thấy bầu trời sticker phía sau Scaffold
     background = Color.Transparent,
     onBackground = Calm.Foreground,
     surface = Calm.Surface,
@@ -135,19 +208,19 @@ internal val CalmColorScheme = darkColorScheme(
     surfaceBright = Calm.Raised,
     surfaceDim = Calm.Background,
     surfaceContainerLowest = Calm.Background,
-    surfaceContainerLow = Color(0xFF172033),
+    surfaceContainerLow = Sticker.CardOff,
     surfaceContainer = Calm.Surface,
     surfaceContainerHigh = Calm.Surface,
     surfaceContainerHighest = Calm.Raised,
     inverseSurface = Calm.Foreground,
     inverseOnSurface = Calm.Background,
-    inversePrimary = Color(0xFFB45309),
+    inversePrimary = Sticker.YellowDim,
     // Viền ô nhập cần ≥ 3:1 trên nền thẻ
-    outline = Color(0xFF7C8BA1),
+    outline = Sticker.Dim,
     outlineVariant = Calm.Border,
     error = Calm.Destructive,
     onError = Calm.OnDestructive,
     errorContainer = Calm.DestructiveMist,
-    onErrorContainer = Color(0xFFFECACA),
+    onErrorContainer = Sticker.Coral,
     scrim = Color(0xFF000000)
 )

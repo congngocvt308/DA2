@@ -24,7 +24,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cong.smartalarm.core.designsystem.theme.Calm
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -36,10 +40,16 @@ internal fun wheelStartIndex(value: Int, count: Int): Int {
     return base - (base % count) + value
 }
 
-private val WheelItemHeight = 48.dp
-private val WheelViewportHeight = 150.dp
+// Số đang chọn cao hơn ô: giữ nguyên khung chữ Baloo (số nằm gần đúng giữa khung) rồi căn giữa ô, tràn đều hai phía
+private val WheelDigits = StickerDisplay.copy(
+    lineHeight = TextUnit.Unspecified,
+    platformStyle = PlatformTextStyle(includeFontPadding = false)
+)
 
-/** Bánh xe chọn giờ : phút cuộn vô hạn; phút qua mốc 59 <-> 00 thì giờ đổi theo. */
+private val WheelItemHeight = 60.dp
+private val WheelViewportHeight = 180.dp
+
+/** Bánh xe chọn giờ : phút cuộn vô hạn (số giữa Baloo cỡ lớn); phút qua mốc 59 <-> 00 thì giờ đổi theo. */
 @Composable
 fun TimePickerSection(
     hourListState: LazyListState,
@@ -73,17 +83,9 @@ fun TimePickerSection(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(WheelViewportHeight + 40.dp),
+            .height(WheelViewportHeight),
         contentAlignment = Alignment.Center
     ) {
-        // Dải chọn ở giữa, kiểu bánh xe iOS
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Calm.Raised)
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -95,8 +97,8 @@ fun TimePickerSection(
                     drawRect(
                         Brush.verticalGradient(
                             0f to Color.Transparent,
-                            0.35f to Color.Black,
-                            0.65f to Color.Black,
+                            0.25f to Color.Black,
+                            0.75f to Color.Black,
                             1f to Color.Transparent
                         ),
                         blendMode = BlendMode.DstIn
@@ -109,22 +111,22 @@ fun TimePickerSection(
                 state = hourListState,
                 itemCount = 24,
                 selectedItem = selectedHour,
-                alignment = Alignment.End
+                alignment = Alignment.CenterHorizontally
             )
 
             // Dấu ":" nằm trong ô cao bằng ô số, cùng kiểu chữ -> thẳng hàng với số đang chọn
             Box(
                 modifier = Modifier
                     .height(WheelItemHeight)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 2.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = ":",
-                    style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "case"),
-                    color = Calm.Foreground,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold
+                    style = WheelDigits,
+                    color = Sticker.Yellow,
+                    fontSize = 64.sp,
+                    modifier = Modifier.wrapContentHeight(unbounded = true).offset(y = (-4).dp)
                 )
             }
 
@@ -132,7 +134,7 @@ fun TimePickerSection(
                 state = minuteListState,
                 itemCount = 60,
                 selectedItem = selectedMinute,
-                alignment = Alignment.Start
+                alignment = Alignment.CenterHorizontally
             )
         }
     }
@@ -150,7 +152,7 @@ private fun InfiniteWheelColumn(
         // Hút về giữa nằm ngay trong cú vuốt (kể cả thả tay không có đà) -> không cần cuộn bù sau đó
         flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Center),
         modifier = Modifier
-            .wrapContentWidth()
+            .width(120.dp)
             .height(WheelViewportHeight),
         horizontalAlignment = alignment,
         // Đệm đúng nửa phần thừa -> mục ở vị trí cuộn nằm chính giữa khung
@@ -206,10 +208,13 @@ private fun TimePickerItem(
     Box(Modifier.height(WheelItemHeight), contentAlignment = Alignment.Center) {
         Text(
             text = text,
-            style = MaterialTheme.typography.headlineLarge,
-            fontSize = if (isSelected) 36.sp else 32.sp,
-            color = if (isSelected) Calm.Foreground else Calm.MutedForeground,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+            style = WheelDigits,
+            fontSize = if (isSelected) 80.sp else 30.sp,
+            color = if (isSelected) Sticker.Cream else Sticker.Wheel,
+            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+            softWrap = false,
+            overflow = TextOverflow.Visible,
+            modifier = Modifier.wrapContentHeight(unbounded = true)
         )
     }
 }

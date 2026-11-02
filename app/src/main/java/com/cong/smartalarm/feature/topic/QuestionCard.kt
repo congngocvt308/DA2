@@ -1,124 +1,115 @@
 package com.cong.smartalarm.feature.topic
 
-import androidx.compose.ui.graphics.Color
-
-import com.cong.smartalarm.core.designsystem.component.CalmCard
-import com.cong.smartalarm.core.designsystem.theme.Calm
-
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.sticker
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 import com.cong.smartalarm.feature.quiz.QuestionData
-import androidx.compose.ui.text.style.TextOverflow
 
+/** Thẻ câu hỏi sticker: câu hỏi Baloo, đáp án đúng là chip bạc hà, đáp án khác là chip tối. Chạm để sửa. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuestionCard(
     question: QuestionData,
     onDelete: () -> Unit,
     onClick: () -> Unit
 ) {
-    CalmCard(
-        onClick = onClick,
-        modifier = Modifier
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Calm.Surface
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 6.dp,
-            pressedElevation = 2.dp
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = Calm.Border
-        )
+            .sticker(shape, Sticker.Card)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
     ) {
-        Row(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 44.dp, top = 16.dp, bottom = 16.dp)) {
+            if (question.questionText.contains("$")) {
+                MathText(latexText = question.questionText, fontSize = 20, textColor = Sticker.Cream, isBold = true, maxLines = 3)
+            } else {
+                Text(
+                    question.questionText,
+                    style = StickerDisplay,
+                    fontSize = 26.sp,
+                    lineHeight = 30.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            FlowRow(
+                Modifier.padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val correct = question.answers.filter { it.isCorrect }
+                if (correct.isEmpty()) AnswerChip("Chưa có đáp án đúng", correct = false)
+                correct.forEach { AnswerChip("✓ " + it.text, correct = true) }
+                question.answers.filter { !it.isCorrect && it.text.isNotBlank() }.forEach { AnswerChip(it.text, correct = false) }
+            }
+        }
+        // Nút xoá: vùng chạm 48dp ở góc phải trên
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 2.dp, y = 2.dp)
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onDelete)
+                .semantics { contentDescription = "Xóa câu hỏi" },
+            contentAlignment = Alignment.Center
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                SmartMathText(
-                    text = question.questionText,
-                    isTitle = true,
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                val correctAnswerText = question.answers.find { it.isCorrect }?.text
-                    ?: "Chưa có đáp án đúng"
-                SmartMathText(
-                    text = correctAnswerText,
-                    isTitle = false,
-                    maxLines = 1,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Close, contentDescription = "Xóa", tint = MaterialTheme.colorScheme.onSurface)
-            }
+            Text("×", style = StickerBody, color = Sticker.Muted, fontSize = 22.sp)
         }
     }
 }
 
+/** Chip đáp án: bạc hà viền mực (đúng) hoặc nền mực chữ tím nhạt (còn lại). */
 @Composable
-private fun SmartMathText(
-    text: String,
-    isTitle: Boolean,
-    maxLines: Int,
-    modifier: Modifier = Modifier
-) {
-    // Bộ lọc kiểm tra xem chuỗi có thực sự dính ký tự toán học bọc dấu $ không
-    val containsMath = remember(text) {
-        text.contains("$")
-    }
-
-    if (containsMath) {
-        // Nếu chứa công thức toán -> Kích hoạt MathText chạy KaTeX local siêu tốc
-        MathText(
-            latexText = text,
-            modifier = modifier,
-            fontSize = if (isTitle) 16 else 14,
-            textColor = if (isTitle) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary,
-            isBold = isTitle,
-            maxLines = maxLines
-        )
-    } else {
-        // Nếu thuần văn bản thường -> Dùng Text Native nhẹ hửng, cắt đuôi dấu 3 chấm chuẩn UX
-        Text(
-            text = text,
-            color = if (isTitle) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.tertiary,
-            fontWeight = if (isTitle) FontWeight.Bold else FontWeight.Normal,
-            fontSize = if (isTitle) 16.sp else 14.sp,
-            maxLines = maxLines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = modifier
-        )
+private fun AnswerChip(text: String, correct: Boolean) {
+    val fg = if (correct) Sticker.InkText else Sticker.Muted
+    Box(
+        Modifier
+            .background(if (correct) Sticker.Mint else Sticker.Deep, CircleShape)
+            .border(2.dp, if (correct) Sticker.Ink else Sticker.Deep, CircleShape)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+    ) {
+        if (text.contains("$")) {
+            MathText(latexText = text, fontSize = 13, textColor = fg, isBold = correct, maxLines = 1)
+        } else {
+            Text(
+                text,
+                style = StickerBody,
+                color = fg,
+                fontSize = 13.sp,
+                fontWeight = if (correct) FontWeight.ExtraBold else FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

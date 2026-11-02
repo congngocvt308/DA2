@@ -190,7 +190,7 @@ fun CalmFloatingActionButton(
     }
 }
 
-/** Bề mặt bấm được: lún nhẹ khi nhấn (soft press 150 ms), không nảy. */
+/** Bề mặt bấm được: ấn xuống về phía bóng khi nhấn, không nảy. */
 @Composable
 private fun SoftPressable(
     onClick: () -> Unit,
@@ -202,19 +202,8 @@ private fun SoftPressable(
     interactionSource: MutableInteractionSource?,
     content: @Composable () -> Unit
 ) {
-    val interaction = interactionSource ?: remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = tween(SoftPressMillis),
-        label = "softPress"
-    )
     SoftSurface(
-        modifier = modifier.graphicsLayer {
-            scaleX = 1f - 0.02f * press
-            scaleY = 1f - 0.02f * press
-            alpha = if (enabled) 1f else 0.5f
-        },
+        modifier = modifier.graphicsLayer { alpha = if (enabled) 1f else 0.5f },
         shape = shape,
         tint = tint,
         elevation = elevation,
@@ -222,7 +211,7 @@ private fun SoftPressable(
         onClick = onClick,
         enabled = enabled,
         role = Role.Button,
-        interactionSource = interaction,
+        interactionSource = interactionSource,
         indication = null
     ) {
         Box(propagateMinConstraints = true) { content() }

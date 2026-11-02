@@ -10,5 +10,9 @@ data class QuizUiStateData(
     val isFinished: Boolean = false,
     val timerProgress: Float = 1f,
     val isTimeOut: Boolean = false,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    /** Số lần đã trả lời (cả đúng lẫn sai), hiện ở màn hoàn thành. */
+    val attempts: Int = 0,
+    /** Kết quả câu vừa trả lời; null khi chưa trả lời câu hiện tại. */
+    val lastAnswerCorrect: Boolean? = null
 )

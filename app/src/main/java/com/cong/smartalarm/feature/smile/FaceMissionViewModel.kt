@@ -99,7 +99,8 @@ class FaceMissionViewModel(
         faceWidthPx: Float,
         headRotationZ: Float,
         cWidth: Int,
-        cHeight: Int
+        cHeight: Int,
+        extraPoints: FaceExtraPoints = FaceExtraPoints()
     ) {
         if (_uiState.value.isSuccess) return
 
@@ -111,7 +112,7 @@ class FaceMissionViewModel(
         val (isWarning, msg) = when {
             !isBothEyesOpen && !smileValid -> true to "Mở mắt và cười lên nào! ☀️"
             !isBothEyesOpen -> true to "Mở mắt ra nào! 👀"
-            !smileValid -> true to "Cười tươi lên nào! 😄"
+            !smileValid -> true to "Mỉm cười để bắt đầu đếm giờ 😄"
             else -> false to "Giữ nguyên nhé! 🎯"
         }
 
@@ -127,6 +128,7 @@ class FaceMissionViewModel(
                         isWarning = false,
                         warningMessage = msg,
                         leftEyePoint = leftEye, rightEyePoint = rightEye, mouthPoint = mouth,
+                        extraPoints = extraPoints,
                         isLeftEyeOpen = leftEyeValid,   // Độc lập mắt trái
                         isRightEyeOpen = rightEyeValid,
                         isSmileValid = smileValid,
@@ -145,6 +147,7 @@ class FaceMissionViewModel(
                     isWarning = isWarning,
                     warningMessage = msg,
                     leftEyePoint = leftEye, rightEyePoint = rightEye, mouthPoint = mouth,
+                    extraPoints = extraPoints,
                     isLeftEyeOpen = leftEyeValid,   // Độc lập mắt trái
                     isRightEyeOpen = rightEyeValid, // Độc lập mắt phải
                     isSmileValid = smileValid,

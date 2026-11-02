@@ -1,0 +1,221 @@
+LUỒNG HOẠT ĐỘNG: ĐÓNG GÓP DỮ LIỆU
+(bản giải thích đơn giản, cập nhật theo code ngày 02/11/2026)
+
+============================================================
+1. MỤC ĐÍCH
+============================================================
+Thu clip video ngắn để làm bộ test cho đồ án chống giả mạo khuôn mặt
+khi phòng tối. Mỗi clip là một "mẫu" có nhãn: loại mẫu + mức sáng.
+
+Có 3 loại mẫu:
+  - Mặt thật       : mặt người dùng thật trước camera.
+  - Ảnh in         : người dùng cầm ảnh in mặt mình đưa vào camera (tấn công).
+  - Điện thoại khác: mở ảnh/video mặt mình trên máy khác, đưa vào camera (tấn công).
+
+Có 3 mức sáng (đo bằng cảm biến ánh sáng cạnh camera trước, đơn vị lux):
+  - Sáng     : trên 100 lux     (ban ngày, hoặc bật đèn)
+  - Tối vừa  : 10 đến 100 lux   (chập tối, đèn ngủ)
+  - Rất tối  : 1 đến 10 lux     (tắt đèn)
+  Dưới 1 lux coi là ngoài phạm vi (tính là "quá tối").
+
+3 loại × 3 mức = 9 "mục". Mỗi mục cần 2 clip  ->  tổng 18 clip.
+
+Báo thức bình thường KHÔNG thu gì nữa. Chỉ thu khi người dùng tự vào
+màn Đóng góp dữ liệu.
+
+============================================================
+2. ĐƯỜNG VÀO
+============================================================
+Tab Báo thức  ->  nút ⋮ góc phải trên  ->  "Đóng góp dữ liệu".
+
+============================================================
+3. CÁC MÀN VÀ THỨ TỰ
+============================================================
+
+  [Menu ⋮] -> (A) Đồng ý -> (B) Danh sách -> (C) Thu clip
+                                   |              |
+                                   |   tự quay lại khi đủ 2 clip / bấm ✕
+                                   v
+                         nút "Gửi N clip đã thu"
+                                   |
+                                   v
+                              (D) Cảm ơn
+                         -> "Thu tiếp"  về (B)
+                         -> "Về màn hình chính"  về tab Báo thức
+
+------------------------------------------------------------
+(A) MÀN ĐỒNG Ý  (hiện lần đầu, và khi nội dung đồng ý đổi phiên bản)
+------------------------------------------------------------
+- Phiên bản nội dung hiện tại: 2 (bản 1 chưa nói tới máy chủ).
+- Giải thích ngắn: chỉ quay hình, không ghi âm, video có cả khung cảnh
+  quanh bạn; lưu trong máy, không vào thư viện ảnh; bấm Gửi thì clip lên
+  máy chủ Cloudflare (khu vực châu Á – Thái Bình Dương); không lưu tên, chỉ
+  một mã ngẫu nhiên; chỉ dùng cho đồ án, xoá khỏi máy chủ khi đồ án kết thúc;
+  xoá/rút lại lúc nào cũng được, kể cả trên máy chủ.
+- Người đã đồng ý bản 1 sẽ thấy lại màn này với dòng "Nội dung đã thay đổi".
+  Đồng ý lại thì giữ nguyên mã cũ.
+- Bấm "Đồng ý và bắt đầu":
+    + App tạo một mã người tham gia ngẫu nhiên (UUID), nếu chưa có.
+    + Lưu mã, phiên bản nội dung đồng ý và thời điểm đồng ý vào máy.
+- Từ lần sau mở thẳng màn (B).
+
+------------------------------------------------------------
+(B) MÀN DANH SÁCH
+------------------------------------------------------------
+Phần trên:
+  - "x/18 clip" ở góc phải: tổng số clip đã có.
+  - Số lớn màu vàng: số mục còn thiếu (mục chưa đủ 2 clip).
+  - Thanh 9 vạch = 9 mục:
+      xanh   = đủ 2 clip
+      màu mức sáng nhạt = có 1 clip
+      xám    = chưa có
+
+Phần giữa: 3 hàng, mỗi hàng là một mức sáng (Sáng / Tối vừa / Rất tối).
+  - Hàng trùng với độ sáng phòng hiện tại sẽ MỞ RỘNG:
+      chữ "PHÒNG BẠN LÚC NÀY", tên mức sáng to, cột sóng 3 vạch
+      (Sáng 3 vạch, Tối vừa 2 vạch, Rất tối 1 vạch), 3 ô lớn.
+  - Hai hàng còn lại THU GỌN: tên mức sáng, "x/6", 3 ô nhỏ.
+  - Mỗi ô = 1 mục (Mặt thật / Ảnh in / Điện thoại) với số "n/2".
+  - Bấm ô nào cũng được -> mở màn (C) cho đúng loại + mức đó.
+
+  Cách đo "phòng bạn lúc này":
+    - Mở màn: lấy ngay số đo đầu tiên.
+    - Sau đó cứ 30 giây lấy đúng số đo tại thời điểm đó, nên hàng mở
+      rộng chỉ đổi tối đa 30 giây một lần.
+    - Máy không có cảm biến: đoán theo giờ (6h–16h Sáng, 17h–21h Tối vừa,
+      còn lại Rất tối).
+    - Đây chỉ là gợi ý. Người dùng vẫn bấm được mọi ô.
+
+Phần dưới:
+  - "Xoá clip đã thu": hỏi lại rồi xoá mọi clip trong máy. Clip đã lên
+    máy chủ vẫn giữ.
+  - "Rút lại đồng ý": hỏi lại, xoá mọi clip trong máy, xoá mã người tham
+    gia, và xếp việc xoá dữ liệu trên máy chủ (chạy nền, mất mạng thì đợi
+    có mạng mới xoá). Lần sau vào phải đồng ý lại từ đầu.
+
+Thanh gửi ở đáy:
+  - Công tắc "Cho phép gửi bằng 4G": mặc định TẮT (chỉ gửi qua Wi-Fi).
+    Bật lên thì hỏi lại, kèm số MB chưa gửi (lấy từ dung lượng thật của
+    từng clip).
+  - Nút vàng "Gửi N clip đã thu" (N = số clip CHƯA gửi):
+    + Xếp một việc gửi chạy nền (WorkManager). Có thông báo tiến độ trên
+      máy; thoát app, tắt màn hình thì vẫn gửi tiếp.
+    + Mỗi clip gửi đủ 3 file mới được đánh dấu "đã gửi". Mất mạng giữa
+      chừng thì tự gửi tiếp phần còn lại khi có mạng.
+    + Gửi xong lúc đang mở màn này thì mở màn (D); đã rời app thì có thông
+      báo "Đã gửi xong".
+    + Không có clip mới thì nút xám: "Chưa có clip mới để gửi".
+  - Trong lúc gửi: hiện "Đang gửi X%", số MB, thanh tiến độ và nút "Hủy".
+    Chưa có mạng phù hợp thì hiện "Đang chờ Wi-Fi" / "Đang chờ mạng".
+  - Nút "Hủy": hỏi lại, rồi dừng gửi và xoá mọi clip đã lên máy chủ.
+    Clip trong máy giữ nguyên và trở lại "chưa gửi" để gửi lại sau.
+  - Gửi lỗi hẳn (máy chủ từ chối) thì hiện câu báo lỗi màu cam trên nút.
+  - Người dùng buộc dừng app trong Cài đặt thì Android huỷ việc gửi; mở
+    app lại và bấm Gửi để gửi tiếp.
+
+------------------------------------------------------------
+(C) MÀN THU CLIP
+------------------------------------------------------------
+Trên cùng: ✕ (đóng), tên "Loại · Mức sáng", số clip đã có "n/2".
+Giữa: khung camera trước, phủ tối quanh một hình oval.
+Dưới khung: câu hướng dẫn theo loại:
+  - Mặt thật       : "Nhìn thẳng vào khung và mỉm cười."
+  - Ảnh in         : "Đưa ảnh in mặt bạn vào khung. Mặt thật để ngoài khung."
+  - Điện thoại khác: "Đưa màn hình máy kia vào khung. Mặt thật để ngoài khung."
+Thẻ "Mức cần đạt":
+  - Tên mức cần quay + nhãn "✓ Đúng mức" / "Quá sáng" / "Quá tối".
+  - Thanh Sáng → Tối: đoạn của mức cần đạt được tô sáng, vạch trắng
+    "Bây giờ" chạy LIÊN TỤC theo số đo cảm biến.
+  - Sai mức thì có thêm câu gợi ý: "Phòng đang sáng hơn mức này, tắt bớt
+    đèn" hoặc "... tối hơn ..., bật thêm đèn".
+
+Điều kiện được quay (cả 4 phải đúng cùng lúc):
+  1. Camera đã sẵn sàng.
+  2. Thấy đúng 1 khuôn mặt trong hình (ảnh in / màn hình cũng tính là mặt).
+  3. Độ sáng đo LIÊN TỤC đang đúng mức cần đạt.
+     (Máy không có cảm biến thì bỏ qua điều kiện này.)
+  4. Mục chưa đủ 2 clip.
+
+Các bước tự động:
+  Chờ ──(đủ 4 điều kiện liên tục 2 giây)──> Đếm ngược 3 - 2 - 1
+     ──> Quay 6 giây (chấm đỏ "Đang quay · Ns")
+     ──> Kiểm tra: thấy mặt ở ít nhất 60% số khung hình?
+           có   -> LƯU, hiện "Đã lưu clip n/2"
+           không-> BỎ, hiện "Không thấy rõ, thử lại"
+     ──> sau 1,5 giây: đủ 2 clip thì tự về (B), chưa đủ thì quay lại "Chờ".
+  Nếu giữa chừng lệch điều kiện (mất mặt, đổi sáng) lúc đang chờ 2 giây
+  thì đếm lại từ đầu.
+
+Dòng chữ ở đáy khung cho biết đang kẹt ở đâu:
+  "Chưa thấy mặt trong khung" / "Chỉ để một mặt trong khung" /
+  "Chờ đúng ánh sáng" / "Giữ yên, sắp quay" / "Giữ yên" / "Đang quay · Ns" /
+  "Mục này đã xong" / "Máy này không quay được".
+
+Khác:
+  - "Quay lại clip vừa rồi": xoá clip vừa lưu (khi quay nhầm).
+  - Mở một ô đã đủ 2 clip: hiện "Đủ 2 clip", không quay thêm.
+  - Màn hình luôn sáng trong lúc thu.
+  - Lưu ý: ảnh in / điện thoại đưa quá sát có thể che cảm biến ánh sáng
+    -> báo "Quá tối". Nên cầm vật hơi xa camera.
+
+------------------------------------------------------------
+(D) MÀN CẢM ƠN
+------------------------------------------------------------
+- Còn thiếu mục: "Cảm ơn đại ca", "Đã nhận N clip...", "Còn X mục, bạn có
+  thể thu tiếp khi tiện." + nút "Thu tiếp" (về B) + "Về màn hình chính".
+- Đủ cả 9 mục: "Cảm ơn bạn rất nhiều", "Bạn đã đóng góp đủ 18 clip..."
+  + chỉ nút "Về màn hình chính".
+
+============================================================
+4. MỘT CLIP ĐƯỢC LƯU NHƯ THẾ NÀO
+============================================================
+Vị trí: bộ nhớ riêng của app, thư mục  contribution/
+  (có file .nomedia nên không hiện trong thư viện ảnh; gỡ app là mất).
+Mỗi clip là 1 thư mục, tên dạng:  20261031_140512_123_print_L2
+  (ngày_giờ_mili-giây_loại_mức). Bên trong có 3 file:
+
+  video.mp4  : video HD từ camera trước, KHÔNG có âm thanh.
+  frames.csv : mỗi dòng là 1 khung hình phân tích (~8 khung/giây):
+               thời điểm, số mặt, toạ độ khung mặt (đã chuẩn hoá 0..1),
+               kích thước ảnh. Dùng để cắt mặt lại đúng như app làm.
+  meta.json  : nhãn và thông tin đo:
+               mã người tham gia, loại, mức sáng cần đạt,
+               độ sáng đo được (p90, trung vị, nhỏ nhất, lớn nhất, số lần đo),
+               độ sáng màn hình, thời lượng, tỉ lệ khung thấy đúng 1 mặt,
+               đời máy, phiên bản app, phiên bản đồng ý, thời điểm tạo.
+
+Trong cơ sở dữ liệu của app (bảng contribution_clips) mỗi clip có 1 dòng:
+  loại, mức sáng, nguồn ("capture" = thu ở màn C; "alarm" = clip cũ thu
+  qua báo thức trước đây), độ sáng, tên thư mục, dung lượng, thời điểm,
+  và cờ "đã gửi". Danh sách (B) đếm số clip từ bảng này.
+
+Dọn rác: mỗi lần mở (B), thư mục clip nào không có trong bảng và đã cũ
+hơn 60 giây (clip bỏ dở, app bị tắt giữa chừng) sẽ bị xoá.
+
+============================================================
+5. CÁC FILE CODE LIÊN QUAN
+============================================================
+feature/contribution/ContributionScreen.kt : màn A, B, D.
+feature/contribution/CaptureScreen.kt      : màn C (điều kiện, đếm ngược, quay).
+feature/contribution/ClipRecorder.kt       : quay video, ghi frames.csv, meta.json.
+feature/contribution/FaceBoxAnalyzer.kt    : ML Kit tìm khung mặt mỗi khung hình.
+feature/contribution/LightMeter.kt         : đọc cảm biến ánh sáng.
+feature/contribution/ContributionUi.kt     : màu theo mức sáng, biểu tượng mức sáng.
+domain/ContributionCells.kt                : định nghĩa 3 loại, 3 mức, 2 clip/mục.
+data/repository/ContributionRepository.kt  : đồng ý, thư mục clip, xoá, token, xếp việc gửi/huỷ.
+data/upload/ContributionApi.kt             : gọi máy chủ (register, upload, delete).
+data/upload/ContributionWorkers.kt         : việc gửi nền và việc xoá trên máy chủ.
+data/upload/UploadNotifications.kt         : thông báo tiến độ và kết quả.
+core/database/...Contribution*             : bảng contribution_clips.
+core/network/NetworkModule.kt              : CONTRIBUTION_BASE_URL (địa chỉ máy chủ).
+
+Máy chủ: thư mục alarm_contribution_worker (Cloudflare Worker + R2), nằm
+cạnh MyApplication2. Dữ liệu trên R2 xếp theo: <mã người>/<thư mục clip>/<file>.
+
+============================================================
+6. VIỆC CHƯA LÀM
+============================================================
+- Chưa deploy Worker: CONTRIBUTION_BASE_URL đang là địa chỉ tạm, phải điền
+  địa chỉ workers.dev thật sau khi deploy.
+- Nội dung màn đồng ý bản 2 cần GVHD xem trước khi thu thật.
+- Ảnh minh hoạ cho từng mục: bạn định thêm sau.

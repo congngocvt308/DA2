@@ -4,6 +4,7 @@ import android.graphics.PointF
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import com.cong.smartalarm.feature.contribution.FaceFrame
 import com.cong.smartalarm.feature.smile.FaceMissionConfig
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
@@ -11,6 +12,8 @@ import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.face.FaceLandmark
 
 class FaceMissionAnalyzer(
+    /** Khung mặt từng frame cho clip đóng góp dữ liệu (null = không thu). */
+    private val onFrame: ((FaceFrame) -> Unit)? = null,
     private val onFaceTracked: (
         isQualified: Boolean,
         leftEyeProb: Float,   // Mới: Nhận xác suất mắt trái
@@ -22,7 +25,8 @@ class FaceMissionAnalyzer(
         faceWidthPx: Float,
         headRotationZ: Float,
         imageWidth: Int,
-        imageHeight: Int
+        imageHeight: Int,
+        extraPoints: FaceExtraPoints
     ) -> Unit
 ) : ImageAnalysis.Analyzer {
 
@@ -54,6 +58,7 @@ class FaceMissionAnalyzer(
         detector.process(image)
             .addOnSuccessListener { faces ->
                 val face = faces.firstOrNull()
+                onFrame?.invoke(FaceFrame(faces.size, face?.boundingBox, finalWidth, finalHeight))
                 if (face != null) {
                     val leftEye = face.leftEyeOpenProbability ?: 0f
                     val rightEye = face.rightEyeOpenProbability ?: 0f
@@ -66,6 +71,13 @@ class FaceMissionAnalyzer(
                     val leftEyePoint = face.getLandmark(FaceLandmark.LEFT_EYE)?.position
                     val rightEyePoint = face.getLandmark(FaceLandmark.RIGHT_EYE)?.position
                     val mouthPoint = face.getLandmark(FaceLandmark.MOUTH_BOTTOM)?.position
+                    val extraPoints = FaceExtraPoints(
+                        noseBase = face.getLandmark(FaceLandmark.NOSE_BASE)?.position,
+                        leftCheek = face.getLandmark(FaceLandmark.LEFT_CHEEK)?.position,
+                        rightCheek = face.getLandmark(FaceLandmark.RIGHT_CHEEK)?.position,
+                        mouthLeft = face.getLandmark(FaceLandmark.MOUTH_LEFT)?.position,
+                        mouthRight = face.getLandmark(FaceLandmark.MOUTH_RIGHT)?.position
+                    )
 
                     val isQualified = avgEar >= FaceMissionConfig.THRESHOLD_EAR &&
                             smileProb >= FaceMissionConfig.THRESHOLD_SMILE
@@ -74,14 +86,16 @@ class FaceMissionAnalyzer(
                         isQualified, leftEye, rightEye, smileProb,
                         leftEyePoint, rightEyePoint, mouthPoint,
                         faceWidth, rotationZ,
-                        finalWidth, finalHeight
+                        finalWidth, finalHeight,
+                        extraPoints
                     )
                 } else {
-                    onFaceTracked(false, 0f, 0f, 0f, null, null, null, 0f, 0f, finalWidth, finalHeight)
+                    onFaceTracked(false, 0f, 0f, 0f, null, null, null, 0f, 0f, finalWidth, finalHeight, FaceExtraPoints())
                 }
             }
             .addOnFailureListener {
-                onFaceTracked(false, 0f, 0f, 0f, null, null, null, 0f, 0f, finalWidth, finalHeight)
+                onFrame?.invoke(FaceFrame(0, null, finalWidth, finalHeight))
+                onFaceTracked(false, 0f, 0f, 0f, null, null, null, 0f, 0f, finalWidth, finalHeight, FaceExtraPoints())
             }
             .addOnCompleteListener { imageProxy.close() }
     }

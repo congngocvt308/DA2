@@ -21,8 +21,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.cong.smartalarm.core.designsystem.component.SoftSurfaceButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerBorder
+import com.cong.smartalarm.core.designsystem.component.StickerButton
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerIconButton
+import com.cong.smartalarm.core.designsystem.component.sticker
 import com.cong.smartalarm.core.designsystem.theme.Calm
+import com.cong.smartalarm.core.designsystem.theme.Sticker
 import com.cong.smartalarm.core.media.RingtoneUtils
 import com.cong.smartalarm.core.media.SoundPlayer
 import com.cong.smartalarm.feature.mission.MissionSelectionDialog
@@ -111,20 +124,20 @@ fun AlarmSettingsScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .height(72.dp)
+                    .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SoftSurfaceButton(
+                StickerIconButton(
                     onClick = { showDiscardDialog = true },
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.semantics { contentDescription = "Đóng" }
                 ) {
-                    Icon(Icons.Default.Close, "Đóng", tint = Calm.Foreground)
+                    Text("×", style = StickerBody, fontSize = 24.sp)
                 }
                 Text(
                     text = "Chuông báo thức",
-                    color = Calm.Foreground,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = StickerDisplay,
+                    fontSize = 20.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
@@ -136,8 +149,8 @@ fun AlarmSettingsScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp)
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 130.dp)
             ){
                 item {
                     AlarmLabelField(
@@ -148,7 +161,7 @@ fun AlarmSettingsScreen(
 
                 // --- 1. PHẦN CHỈNH THỜI GIAN (2 LazyColumn) + 2. ĐỔ CHUÔNG SAU ---
                 item {
-                    SettingsSection {
+                    TimeCard {
                         TimePickerSection(
                             hourListState = hourListState,
                             minuteListState = minuteListState,
@@ -159,10 +172,14 @@ fun AlarmSettingsScreen(
                         )
                         Text(
                             text = uiState.timeUntilAlarm,
-                            color = Calm.MutedForeground,
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                            style = StickerBody,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(top = 8.dp)
+                                .background(Sticker.Deep, CircleShape)
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
                         )
                     }
                 }
@@ -234,17 +251,16 @@ fun AlarmSettingsScreen(
                 }
             }
         }
-        // --- NÚT LƯU: KÍNH NHUỘM MÀU NỔI ---
-        SoftSurfaceButton(
-            onClick = { viewModel.saveAlarm() },
-            tint = SolidColor(Calm.Primary),
-            modifier = Modifier
+        // --- NÚT LƯU: nền mờ dần lên để danh sách cuộn dưới không đè chữ ---
+        Box(
+            Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 24.dp, vertical = 20.dp)
                 .fillMaxWidth()
-                .height(58.dp)
+                .background(Brush.verticalGradient(0f to Sticker.SkyBottom.copy(alpha = 0f), 0.45f to Sticker.SkyBottom))
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 22.dp)
         ) {
-            Text("Lưu", color = Calm.OnPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            StickerButton(text = "Lưu", onClick = { viewModel.saveAlarm() })
         }
         if (showDiscardDialog) {
             DiscardChangesDialog(
@@ -384,4 +400,20 @@ fun AlarmSettingsScreen(
             }
         )
     }
+}
+
+/** Thẻ chọn giờ: trời tím đêm ngả mận, bánh xe giờ ở giữa. */
+@Composable
+private fun TimeCard(content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(30.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .sticker(shape, Sticker.Card)
+            .background(Brush.verticalGradient(listOf(Color(0xFF2B2360), Color(0xFF5A3A6B))), shape)
+            .border(StickerBorder, Sticker.Ink, shape)
+            .padding(top = 12.dp, bottom = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content
+    )
 }

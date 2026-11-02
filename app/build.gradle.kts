@@ -93,6 +93,10 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$camerax_version")
     implementation("androidx.camera:camera-lifecycle:$camerax_version")
     implementation("androidx.camera:camera-view:$camerax_version")
+    // Quay clip cho tập dữ liệu nghiên cứu (feature/contribution)
+    implementation("androidx.camera:camera-video:$camerax_version")
+    // Gửi clip đóng góp chạy nền, tiếp tục khi thoát app / tắt màn hình
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")

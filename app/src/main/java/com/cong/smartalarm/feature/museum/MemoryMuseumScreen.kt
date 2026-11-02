@@ -1,71 +1,73 @@
 package com.cong.smartalarm.feature.museum
 
-
-
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-
-import androidx.compose.runtime.CompositionLocalProvider
-
-import com.cong.smartalarm.core.designsystem.component.CalmCard
-import com.cong.smartalarm.core.designsystem.theme.rememberReducedMotion
-import com.cong.smartalarm.core.designsystem.theme.Calm
-import androidx.compose.ui.graphics.Brush
-
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.cong.smartalarm.R
-import com.cong.smartalarm.core.database.entity.PictureEntity
-import com.cong.smartalarm.feature.museum.component.CustomAlarmCard
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerIconButton
+import com.cong.smartalarm.core.designsystem.component.sticker
+import com.cong.smartalarm.core.designsystem.theme.Calm
+import com.cong.smartalarm.core.designsystem.theme.Sticker
+import com.cong.smartalarm.core.designsystem.theme.rememberReducedMotion
 import com.cong.smartalarm.feature.museum.component.FeaturedPolaroidCard
+import com.cong.smartalarm.feature.museum.component.SmallPolaroid
 import kotlinx.coroutines.delay
+
+/** Trời tím ngả hồng đào của Bảo tàng nụ cười. */
+private val MuseumSky = Brush.verticalGradient(
+    0f to Color(0xFF2B2360),
+    0.45f to Color(0xFF5E3E72),
+    0.8f to Color(0xFFC9727A),
+    1f to Color(0xFFF2A285)
+)
+
+/** Góc nghiêng lần lượt của các polaroid nhỏ. */
+private val PolaroidTilts = listOf(-3f, 2f, -1.5f, 2.5f, -2f, 1f)
 
 @Composable
 fun MemoryMuseumScreen(
@@ -88,8 +90,8 @@ private fun MemoryMuseumContent(
     LaunchedEffect(uiState.isLoading, uiState.pictures.isNotEmpty()) {
         if (!uiState.isLoading && uiState.pictures.isNotEmpty()) {
             showGuidanceOverlay = true
-            delay(3000L) // Giữ hiển thị trong 2 giây
-            showGuidanceOverlay = false // Tự động mờ dần và biến mất
+            delay(3000L)
+            showGuidanceOverlay = false
         }
     }
 
@@ -103,7 +105,8 @@ private fun MemoryMuseumContent(
 
     Box(modifier = Modifier
         .fillMaxSize()
-        // 🚀 Bắt sự kiện chạm bất kỳ đâu trên màn hình để ẩn hướng dẫn ngay lập tức
+        .background(MuseumSky)
+        // Chạm bất kỳ đâu trên màn hình là ẩn hướng dẫn ngay
         .pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(pass = PointerEventPass.Initial)
@@ -113,187 +116,141 @@ private fun MemoryMuseumContent(
             }
         }
     ) {
-        // 1. Background: tranh phòng trưng bày
-        Image(
-            painter = painterResource(id = R.drawable.bg_gallery),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // 2. Loading State
         if (uiState.isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.align(Alignment.Center),
-                color = MaterialTheme.colorScheme.primary
+                color = Sticker.Yellow
             )
         } else {
-            if (uiState.pictures.isEmpty()) {
-                EmptyMuseumCard()
-            } else {
-                // Lưới so le 3 cột thật sự "lazy": chỉ ảnh đang hiện trên màn hình mới được dựng.
-                // (Trước đây cả 3 cột nằm trong một item nên mọi ảnh đều bị dựng cùng lúc.)
-                LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(3),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalItemSpacing = 12.dp,
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 70.dp, bottom = 24.dp)
-                ) {
-                    item(key = "title", span = StaggeredGridItemSpan.FullLine) {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Image(
-                                painter = painterResource(id = R.drawable.ic_museum_title),
-                                contentDescription = "Bảo tàng nụ cười",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .fillMaxWidth(0.9f)
-                                    .height(90.dp)
-                            )
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(3),
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalItemSpacing = 14.dp,
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp)
+            ) {
+                item(key = "top", span = StaggeredGridItemSpan.FullLine) {
+                    Column(Modifier.statusBarsPadding()) {
+                        StickerIconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier.semantics { contentDescription = "Quay lại" }
+                        ) {
+                            Text("←", style = StickerBody, fontSize = 22.sp)
                         }
+                        MuseumTitle(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 8.dp))
                     }
+                }
 
-                    // Ảnh nổi bật (ảnh mới nhất)
-                    uiState.featuredPicture?.let { featuredPic ->
-                        item(key = "featured", span = StaggeredGridItemSpan.FullLine) {
-                            Box(Modifier.fillMaxWidth().padding(bottom = 12.dp), contentAlignment = Alignment.Center) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    FeaturedPolaroidCard(
-                                        picture = featuredPic,
-                                        onCardClick = {
-                                            showGuidanceOverlay = false
-                                            viewModel.onPictureClick(featuredPic)
-                                        } // 🚀 Bấm đâu trên Card cũng mở Dialog
-                                    )
+                if (uiState.pictures.isEmpty()) {
+                    item(key = "empty", span = StaggeredGridItemSpan.FullLine) { EmptyMuseumCard() }
+                }
 
-                                    AnimatedVisibility(
-                                        visible = showGuidanceOverlay,
-                                        modifier = Modifier.matchParentSize(),
-                                        enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.92f),
-                                        exit = fadeOut(tween(400))
-                                    ) {
-                                        TapGuideOverlay(reducedMotion = reducedMotion)
+                // Ảnh nổi bật (ảnh mới nhất)
+                uiState.featuredPicture?.let { featuredPic ->
+                    item(key = "featured", span = StaggeredGridItemSpan.FullLine) {
+                        Box(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
+                            Box(contentAlignment = Alignment.Center) {
+                                FeaturedPolaroidCard(
+                                    picture = featuredPic,
+                                    onCardClick = {
+                                        showGuidanceOverlay = false
+                                        viewModel.onPictureClick(featuredPic)
                                     }
+                                )
+
+                                AnimatedVisibility(
+                                    visible = showGuidanceOverlay,
+                                    modifier = Modifier.matchParentSize(),
+                                    enter = fadeIn(tween(300)) + scaleIn(tween(300), initialScale = 0.92f),
+                                    exit = fadeOut(tween(400))
+                                ) {
+                                    TapGuideOverlay(reducedMotion = reducedMotion)
                                 }
                             }
                         }
                     }
+                }
 
-                    items(uiState.otherPictures, key = { it.pictureId }, contentType = { "photo" }) { picture ->
-                        SmallCardPhotoItem(
-                            picture = picture,
-                            onCardClick = { viewModel.onPictureClick(picture) }
-                        )
-                    }
+                itemsIndexed(uiState.otherPictures, key = { _, it -> it.pictureId }, contentType = { _, _ -> "photo" }) { i, picture ->
+                    SmallPolaroid(
+                        picture = picture,
+                        rotation = PolaroidTilts[i % PolaroidTilts.size],
+                        onClick = { viewModel.onPictureClick(picture) }
+                    )
                 }
             }
         }
-            // 3. Content List
 
-
-        // 4. Back Button
-        IconButton(
-            onClick = onBackClick,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 40.dp, start = 16.dp)
-                .background(Calm.Surface, shape = CircleShape)
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Quay lại",
-                tint = Calm.Foreground
-            )
-        }
-
-        // 5. Image Detail Dialog
         uiState.selectedPictureForDetail?.let { selectedPic ->
             ImageDetailDialog(
                 picture = selectedPic,
                 onDismiss = { viewModel.onDismissDetailDialog() },
                 onDeletePhoto = { viewModel.onDeletePicture(it) },
                 onUpdateDescription = { pic, newText ->
-                    viewModel.onUpdateDescription(pic, newText) // 🚀 Gọi ViewModel cập nhật DB
+                    viewModel.onUpdateDescription(pic, newText)
                 }
             )
         }
     }
 }
 
+/** Nhãn tiêu đề sticker nghiêng: "Bảo tàng nụ cười", chấm đào và ô vuông bạc hà trang trí. */
 @Composable
-private fun EmptyMuseumCard() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        CalmCard(
-            shape = RoundedCornerShape(28.dp),
-            colors = CardDefaults.cardColors(containerColor = Calm.Surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 12.dp),
-            modifier = Modifier.fillMaxWidth(0.92f)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 32.dp, horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Icon Máy ảnh Polaroid
-                Box(
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape)
-                        .background(Calm.Raised),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CameraAlt,
-                        contentDescription = null,
-                        tint = Calm.Primary,
-                        modifier = Modifier.size(44.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Text(
-                    text = "Bảo Tàng Đang Trống ✨",
-                    color = Calm.Foreground,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Text(
-                    text = "Hãy chụp ảnh lại khi thực hiện thử thách nụ cười để có những bức ảnh ký ức nhé!",
-                    color = Calm.MutedForeground,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
+private fun MuseumTitle(modifier: Modifier = Modifier) {
+    Box(modifier.rotate(-3f)) {
+        Text(
+            buildAnnotatedString {
+                append("Bảo tàng ")
+                withStyle(SpanStyle(color = Sticker.Yellow)) { append("nụ cười") }
+            },
+            style = StickerDisplay,
+            fontSize = 32.sp,
+            lineHeight = 35.sp,
+            maxLines = 1,
+            modifier = Modifier
+                .sticker(RoundedCornerShape(20.dp), Sticker.Deep)
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp)
+        )
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 10.dp, y = (-10).dp)
+                .size(22.dp)
+                .sticker(CircleShape, Sticker.Peach, shadow = 0.dp)
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomStart)
+                .offset(x = 18.dp, y = 8.dp)
+                .rotate(20f)
+                .size(14.dp)
+                .sticker(RoundedCornerShape(4.dp), Sticker.Mint, shadow = 0.dp)
+        )
     }
 }
 
 @Composable
-private fun SmallCardPhotoItem(
-    picture: PictureEntity,
-    onCardClick: () -> Unit
-) {
-    CustomAlarmCard(
-        imageUri = picture.imageUri,
-        title = picture.description ?: "",
-        imageHeight = 85.dp,
-        cornerRadius = 10.dp,
-        onCardClick = onCardClick,
-        modifier = Modifier.fillMaxWidth()
-    )
+private fun EmptyMuseumCard() {
+    Column(
+        modifier = Modifier
+            .padding(top = 28.dp)
+            .fillMaxWidth()
+            .sticker(RoundedCornerShape(26.dp), Sticker.Card)
+            .padding(vertical = 28.dp, horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("Bảo tàng đang trống", style = StickerDisplay, fontSize = 24.sp, lineHeight = 28.sp, textAlign = TextAlign.Center)
+        Text(
+            text = "Chụp ảnh khi làm thử thách nụ cười để lưu lại khoảnh khắc thức dậy.",
+            style = StickerBody,
+            color = Sticker.Lavender,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+    }
 }
 
 /**

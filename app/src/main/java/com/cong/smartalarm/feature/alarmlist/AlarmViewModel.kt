@@ -44,58 +44,32 @@ class AlarmViewModel(
         }
     }
 
-    val timeUntilNextAlarms: StateFlow<String> = combine(
-        alarmRepository.getAllAlarms(), // Luồng 1: Dữ liệu DB
-        tickerFlow               // Luồng 2: Thời gian trôi
-    ) { entities, now ->         // 'now' được lấy từ tickerFlow
-
-        // Lọc các báo thức đang bật
-        val activeAlarms = entities.filter { it.isEnabled }
-
-        if (activeAlarms.isEmpty()) {
-            "Không có báo thức sắp tới"
-        } else {
-            // Tính thời gian reo của TẤT CẢ báo thức đang bật
-            val nextRingTimes = activeAlarms.map { alarm ->
-                NextAlarmTime.after(
-                    now,
-                    alarm.hour,
-                    alarm.minute,
-                    alarm.daysOfWeek
-                )
-            }
-
-            // Tìm cái gần nhất (nhỏ nhất)
-            val nearestTime = nextRingTimes.minOrNull()
-
-            if (nearestTime != null) {
-                // Tính khoảng cách từ 'now' đến 'nearestTime'
-                val duration = Duration.between(now, nearestTime)
-                formatDuration(duration)
-            } else {
-                "Không có báo thức sắp tới"
-            }
-        }
+    val nextAlarm: StateFlow<NextAlarmState> = combine(
+        alarmRepository.getAllAlarms(),
+        tickerFlow
+    ) { entities, now ->
+        entities
+            .filter { it.isEnabled }
+            .minOfOrNull { NextAlarmTime.after(now, it.hour, it.minute, it.daysOfWeek) }
+            ?.let { NextAlarmState.In(formatDuration(Duration.between(now, it))) }
+            ?: NextAlarmState.None
     }
         .distinctUntilChanged()
         .stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = "Đang tính toán..."
-    )
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = NextAlarmState.Loading
+        )
 
     private fun formatDuration(duration: Duration): String {
         val days = duration.toDays()
         val hours = duration.toHours() % 24
         val minutes = duration.toMinutes() % 60
-
         return when {
-            days < 1 -> {
-                if (hours == 0L && minutes == 0L) "Báo thức sau chưa đầy 1 phút"
-                else "Báo thức sau $hours giờ $minutes phút"
-            }
-            days == 1L -> "Báo thức sau 1 ngày"
-            else -> "Báo thức sau $days ngày"
+            days >= 1 -> if (hours == 0L) "$days ngày" else "$days ngày $hours giờ"
+            hours >= 1 -> "$hours giờ $minutes phút"
+            minutes >= 1 -> "$minutes phút"
+            else -> "chưa đầy 1 phút"
         }
     }
 
@@ -134,14 +108,21 @@ class AlarmViewModel(
 
     fun AlarmEntity.toAlarmData(): AlarmData {
         val timeString = String.format("%02d:%02d", this.hour, this.minute)
-        val daysString = if (this.daysOfWeek.isEmpty()) "Một lần"
-        else this.daysOfWeek.sorted().joinToString(", ")
+        val days = DayOrder.filter { it in daysOfWeek }
+        val daysString = when {
+            days.isEmpty() -> "Một lần"
+            days.size == 7 -> "Mỗi ngày"
+            days == DayOrder.take(5) -> "T2 – T6"
+            days == DayOrder.takeLast(2) -> "Cuối tuần"
+            else -> days.joinToString(", ")
+        }
         return AlarmData(
             id = this.alarmId,
             time = timeString,
             days = daysString,
             label = this.label,
-            isEnabled = this.isEnabled
+            isEnabled = this.isEnabled,
+            dayCodes = days.toSet()
         )
     }
 

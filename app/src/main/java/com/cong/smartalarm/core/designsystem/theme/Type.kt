@@ -38,6 +38,22 @@ val Nunito = FontFamily(
     variableFont(R.font.nunito, 900)
 )
 
+/** Màn Đóng góp dữ liệu (thiết kế "Dong gop du lieu v2"). Bản tĩnh từng độ đậm: font gốc không có bản variable. */
+val BeVietnamPro = FontFamily(
+    Font(R.font.be_vietnam_pro_regular, FontWeight.Normal),
+    Font(R.font.be_vietnam_pro_medium, FontWeight.Medium),
+    Font(R.font.be_vietnam_pro_semibold, FontWeight.SemiBold),
+    Font(R.font.be_vietnam_pro_bold, FontWeight.Bold),
+    Font(R.font.be_vietnam_pro_extrabold, FontWeight.ExtraBold)
+)
+
+/** Chữ tiêu đề tròn, dày của phong cách sticker (thiết kế "Alarm Redesign"). */
+val Baloo2 = FontFamily(
+    Font(R.font.baloo2_600, FontWeight.SemiBold),
+    Font(R.font.baloo2_700, FontWeight.Bold),
+    Font(R.font.baloo2_800, FontWeight.ExtraBold)
+)
+
 // Raleway mặc định dùng số kiểu cổ (old-style) -> ép số thẳng hàng (lnum) để giờ báo thức dễ đọc.
 // Lora vốn đã có số thẳng hàng; KHÔNG bật tnum cho Lora: tnum của Lora đổi cả dấu cách sang bản rộng
 // (325 so với 263 đơn vị) làm tiêu đề bị giãn chữ.
@@ -49,23 +65,23 @@ private fun TextStyle.calm(family: FontFamily, minWeight: FontWeight = FontWeigh
     fontWeight = maxOf(fontWeight ?: FontWeight.Normal, minWeight)
 )
 
+// Sticker: Baloo 2 cho số lớn và tiêu đề, Be Vietnam Pro cho phần còn lại.
 internal val CalmTypography = Typography().let { t ->
     Typography(
-        displayLarge = t.displayLarge.calm(Lora),
-        displayMedium = t.displayMedium.calm(Lora),
-        displaySmall = t.displaySmall.calm(Lora),
-        headlineLarge = t.headlineLarge.calm(Lora, FontWeight.SemiBold),
-        headlineMedium = t.headlineMedium.calm(Lora, FontWeight.SemiBold),
-        headlineSmall = t.headlineSmall.calm(Lora, FontWeight.SemiBold),
-        titleLarge = t.titleLarge.calm(Lora, FontWeight.SemiBold),
-        // Raleway nét mảnh: nâng tối thiểu lên Medium/SemiBold để dễ đọc
-        titleMedium = t.titleMedium.calm(Raleway, FontWeight.SemiBold),
-        titleSmall = t.titleSmall.calm(Raleway, FontWeight.SemiBold),
-        bodyLarge = t.bodyLarge.calm(Raleway, FontWeight.Medium),
-        bodyMedium = t.bodyMedium.calm(Raleway, FontWeight.Medium),
-        bodySmall = t.bodySmall.calm(Raleway, FontWeight.Medium),
-        labelLarge = t.labelLarge.calm(Raleway, FontWeight.SemiBold),
-        labelMedium = t.labelMedium.calm(Raleway, FontWeight.SemiBold),
-        labelSmall = t.labelSmall.calm(Raleway, FontWeight.SemiBold)
+        displayLarge = t.displayLarge.calm(Baloo2, FontWeight.ExtraBold),
+        displayMedium = t.displayMedium.calm(Baloo2, FontWeight.ExtraBold),
+        displaySmall = t.displaySmall.calm(Baloo2, FontWeight.ExtraBold),
+        headlineLarge = t.headlineLarge.calm(Baloo2, FontWeight.ExtraBold),
+        headlineMedium = t.headlineMedium.calm(Baloo2, FontWeight.ExtraBold),
+        headlineSmall = t.headlineSmall.calm(Baloo2, FontWeight.ExtraBold),
+        titleLarge = t.titleLarge.calm(Baloo2, FontWeight.ExtraBold),
+        titleMedium = t.titleMedium.calm(BeVietnamPro, FontWeight.SemiBold),
+        titleSmall = t.titleSmall.calm(BeVietnamPro, FontWeight.SemiBold),
+        bodyLarge = t.bodyLarge.calm(BeVietnamPro),
+        bodyMedium = t.bodyMedium.calm(BeVietnamPro),
+        bodySmall = t.bodySmall.calm(BeVietnamPro),
+        labelLarge = t.labelLarge.calm(BeVietnamPro, FontWeight.Bold),
+        labelMedium = t.labelMedium.calm(BeVietnamPro, FontWeight.SemiBold),
+        labelSmall = t.labelSmall.calm(BeVietnamPro, FontWeight.SemiBold)
     )
 }

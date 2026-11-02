@@ -4,6 +4,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.cong.smartalarm.core.designsystem.component.CalmCard
 import com.cong.smartalarm.core.designsystem.component.CalmAlertDialog
 import com.cong.smartalarm.core.designsystem.theme.Calm
+import com.cong.smartalarm.core.designsystem.theme.Sticker
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.sticker
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 
 import android.os.Build
 import android.view.WindowManager
@@ -94,159 +101,119 @@ private fun ImageDetailDialogContent(
             }
         }
 
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PhotoScrim),
-            contentAlignment = Alignment.Center
+                .background(PhotoScrim)
+                .systemBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 30.dp)
         ) {
-            // Nút Đóng
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 24.dp, end = 16.dp)
-                    .background(Calm.Surface, shape = CircleShape)
+            // Nút đóng tròn góc phải
+            Box(
+                Modifier
+                    .align(Alignment.End)
+                    .size(48.dp)
+                    .sticker(CircleShape, Sticker.Card, shadow = 3.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onDismiss)
+                    .semantics { contentDescription = "Đóng" },
+                contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Đóng",
-                    tint = Calm.Foreground
+                Text("×", style = StickerBody, fontSize = 24.sp)
+            }
+
+            // 1. Ảnh lớn
+            AsyncImage(
+                model = picture.imageUri,
+                contentDescription = picture.description ?: "Chi tiết ảnh",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .padding(top = 14.dp)
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .sticker(RoundedCornerShape(28.dp), Sticker.Lavender)
+                    .clip(RoundedCornerShape(28.dp))
+            )
+
+            // 2. Tên ký ức (bấm bút để sửa) + thời gian lưu
+            Column(
+                modifier = Modifier
+                    .padding(top = 18.dp)
+                    .fillMaxWidth()
+                    .sticker(RoundedCornerShape(22.dp), Sticker.Card)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (isEditingText) {
+                    BasicTextField(
+                        value = descriptionText,
+                        onValueChange = { descriptionText = it },
+                        textStyle = StickerDisplay.copy(fontSize = 28.sp, lineHeight = 32.sp, textAlign = TextAlign.Center),
+                        cursorBrush = SolidColor(Sticker.Yellow),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                isEditingText = false
+                                if (descriptionText.isNotBlank() && descriptionText != picture.description) {
+                                    onUpdateDescription(picture, descriptionText)
+                                    Toast.makeText(context, "Đã cập nhật mô tả!", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = descriptionText,
+                            style = StickerDisplay,
+                            fontSize = 32.sp,
+                            lineHeight = 34.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Box(
+                            Modifier
+                                .size(30.dp)
+                                .sticker(RoundedCornerShape(10.dp), Sticker.Yellow, shadow = 0.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(role = Role.Button) { isEditingText = true }
+                                .semantics { contentDescription = "Sửa tên" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Edit, null, tint = Sticker.InkText, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+                Text(
+                    text = "Thời gian lưu: $formattedSaveTime",
+                    style = StickerBody,
+                    color = Sticker.Lavender,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
                 )
             }
 
-            Column(
+            // 3. Thanh công cụ
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .wrapContentHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(top = 20.dp)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                // 1. HIỂN THỊ ẢNH CHÍNH
-                CalmCard(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Calm.Raised),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(380.dp)
-                ) {
-                    AsyncImage(
-                        model = picture.imageUri,
-                        contentDescription = picture.description ?: "Chi tiết ảnh",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                ActionButton(Icons.Default.Share, "Chia sẻ", Sticker.Lilac) {
+                    Toast.makeText(context, "Tính năng chia sẻ đang phát triển!", Toast.LENGTH_SHORT).show()
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 2. KHUNG THÔNG TIN KÝ ỨC (Bấm vào để SỬA TEXT)
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Calm.Surface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { isEditingText = true } // 🚀 Bấm vào khung này để bật chế độ sửa text
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp, horizontal = 16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        if (isEditingText) {
-                            BasicTextField(
-                                value = descriptionText,
-                                onValueChange = { descriptionText = it },
-                                textStyle = TextStyle(
-                                    color = Calm.Foreground,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                ),
-                                cursorBrush = SolidColor(Calm.Primary),
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(
-                                    onDone = {
-                                        isEditingText = false
-                                        if (descriptionText.isNotBlank() && descriptionText != picture.description) {
-                                            onUpdateDescription(picture, descriptionText)
-                                            Toast.makeText(context, "Đã cập nhật mô tả!", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = descriptionText,
-                                    color = Calm.Foreground,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Sửa",
-                                    tint = Calm.Primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            text = "Thời gian lưu: $formattedSaveTime",
-                            color = Calm.MutedForeground,
-                            fontSize = 13.sp,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                ActionButton(Icons.Default.Download, "Tải về", Sticker.Mint) {
+                    Toast.makeText(context, "Tính năng tải về đang phát triển!", Toast.LENGTH_SHORT).show()
                 }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // 3. THANH CÔNG CỤ
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ActionButton(
-                        icon = Icons.Default.Share,
-                        label = "Chia sẻ",
-                        backgroundColor = Calm.Surface,
-                        tint = Calm.Primary
-                    ) {
-                        Toast.makeText(context, "Tính năng chia sẻ đang phát triển!", Toast.LENGTH_SHORT).show()
-                    }
-
-                    ActionButton(
-                        icon = Icons.Default.Download,
-                        label = "Tải về",
-                        backgroundColor = Calm.Surface,
-                        tint = Calm.WellnessText
-                    ) {
-                        Toast.makeText(context, "Tính năng tải về đang phát triển!", Toast.LENGTH_SHORT).show()
-                    }
-
-                    ActionButton(
-                        icon = Icons.Default.Delete,
-                        label = "Xóa",
-                        backgroundColor = Calm.Surface,
-                        tint = Calm.Destructive
-                    ) {
-                        showDeleteConfirm = true
-                    }
+                ActionButton(Icons.Default.Delete, "Xóa", Sticker.Coral) {
+                    showDeleteConfirm = true
                 }
             }
         }
@@ -279,42 +246,33 @@ private fun ImageDetailDialogContent(
     }
 }
 
+/** Nút tròn 62dp tô màu, viền mực, nhãn bên dưới. */
 @Composable
 private fun ActionButton(
     icon: ImageVector,
     label: String,
-    backgroundColor: Color,
-    tint: Color,
+    color: Color,
     onClick: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable { onClick() }
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(4.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(backgroundColor),
+                .size(62.dp)
+                .sticker(CircleShape, color, shadow = 3.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(24.dp)
-            )
+            Icon(imageVector = icon, contentDescription = null, tint = Sticker.InkText, modifier = Modifier.size(26.dp))
         }
-        Spacer(modifier = Modifier.height(6.dp))
-        // Nhãn nằm trực tiếp trên lớp phủ tối -> giữ chữ trắng
-        Text(
-            text = label,
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
-        )
+        Text(text = label, style = StickerBody, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
-/** Lớp phủ tối phía sau ảnh (thay cho đen thuần). */
-private val PhotoScrim = Color(0xFF09090B).copy(alpha = 0.88f)
+/** Lớp phủ tím đêm phía sau ảnh. */
+private val PhotoScrim = Color(0xE6080614)

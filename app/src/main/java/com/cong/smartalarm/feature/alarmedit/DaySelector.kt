@@ -5,21 +5,23 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cong.smartalarm.core.designsystem.component.CalmSwitch
-import com.cong.smartalarm.core.designsystem.theme.Calm
+import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.theme.Sticker
+import com.cong.smartalarm.feature.alarmlist.DayOrder
 
 
-/** Công tắc "Hàng ngày" + 7 chip chọn ngày lặp lại. */
+/** Công tắc "Hàng ngày" + 7 chip tròn chọn ngày lặp lại. */
 @Composable
 fun DaySelectorSection(
     daysOfWeek: Set<String>,
@@ -27,36 +29,25 @@ fun DaySelectorSection(
     onDayToggle: (String) -> Unit
 ) {
     val isDaily = daysOfWeek.size == 7
-    val dayOrder = listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onRepeatDailyChange(!isDaily) }
-                .padding(bottom = 12.dp),
+                .clickable(role = Role.Switch) { onRepeatDailyChange(!isDaily) },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "Hàng ngày",
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = Calm.Foreground
-            )
-            CalmSwitch(
-                checked = isDaily,
-                onCheckedChange = { onRepeatDailyChange(it) }
-            )
+            SettingsSectionHeader("Hàng ngày")
+            CalmSwitch(checked = isDaily, onCheckedChange = null)
         }
 
-        // 7 chip chia đều bề ngang: 7 × 44dp cố định bị tràn trên máy hẹp nên chip "CN" bị bóp nhỏ
+        // 7 chip chia đều bề ngang để "CN" không bị bóp trên máy hẹp
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            dayOrder.forEach { day ->
+            DayOrder.forEach { day ->
                 CustomDayChip(
                     text = day,
                     isSelected = daysOfWeek.contains(day),
@@ -75,21 +66,21 @@ fun CustomDayChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(14.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .height(48.dp)
-            .clip(shape)
-            .background(if (isSelected) Calm.Primary else Calm.Raised)
-            .border(1.dp, if (isSelected) Calm.Primary else Calm.Subtle, shape)
+            .aspectRatio(1f)
+            .clip(CircleShape)
+            .background(if (isSelected) Sticker.Yellow else Sticker.Deep)
+            .border(2.dp, Sticker.Ink, CircleShape)
             .selectable(selected = isSelected, role = Role.Checkbox, onClick = onClick)
     ) {
         Text(
             text = text,
-            color = if (isSelected) Calm.OnPrimary else Calm.Foreground,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            style = StickerBody,
+            color = if (isSelected) Sticker.InkText else Sticker.Dim,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             softWrap = false
         )

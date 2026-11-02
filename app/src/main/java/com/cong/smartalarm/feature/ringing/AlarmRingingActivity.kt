@@ -65,16 +65,28 @@ class AlarmRingingActivity : ComponentActivity() {
 
                 // Nhiệm vụ của báo thức: tên hiện trên màn reo, câu chúc trên màn hoàn thành
                 var mission by remember { mutableStateOf(WakeMission.None) }
+                var missionLabel by remember { mutableStateOf<String?>(null) }
                 var isSnoozeEnabled by remember { mutableStateOf(true) }
+                var snoozeMinutes by remember { mutableStateOf(5) }
+                var streakDays by remember { mutableStateOf(0) }
                 LaunchedEffect(alarmId) {
+                    streakDays = statsRepository.getUserStatsSynchronous()?.currentStreak ?: 0
                     if (alarmId != -1) {
                         val alarm = alarmRepository.getAlarmById(alarmId)
+                        val faceConfig = alarmRepository.getFaceMissionConfigByAlarmId(alarmId)
                         isSnoozeEnabled = alarm?.snoozeEnabled ?: true
+                        snoozeMinutes = alarm?.snoozeDuration ?: 5
                         mission = when {
-                            alarmRepository.getFaceMissionConfigByAlarmId(alarmId) != null -> WakeMission.Smile
+                            faceConfig != null -> WakeMission.Smile
                             alarm != null && alarm.questionCount > 0 -> WakeMission.Quiz
                             hasQRCodes -> WakeMission.Qr
                             else -> WakeMission.None
+                        }
+                        missionLabel = when (mission) {
+                            WakeMission.Smile -> "Cười ${faceConfig?.requiredHoldDurationSec ?: 3} giây"
+                            WakeMission.Quiz -> "Trả lời ${alarm?.questionCount} câu hỏi"
+                            WakeMission.Qr -> "Quét mã QR"
+                            WakeMission.None -> null
                         }
                     }
                 }
@@ -87,7 +99,9 @@ class AlarmRingingActivity : ComponentActivity() {
                     composable("ringing_screen") {
                         AlarmRingingScreen(
                             alarmLabel = label,
-                            mission = mission,
+                            missionLabel = missionLabel,
+                            streakDays = streakDays,
+                            snoozeMinutes = snoozeMinutes,
                             isSnoozeEnabled = isSnoozeEnabled,
                             onSnooze = {
                                 lifecycleScope.launch {
@@ -254,6 +268,16 @@ class AlarmRingingActivity : ComponentActivity() {
                         WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
                         WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             )
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Màn reo đã hiện thì không cần banner thông báo che phía trên nữa
+        try {
+            startService(Intent(this, AlarmService::class.java).setAction(AlarmService.ACTION_RINGING_SCREEN_SHOWN))
+        } catch (e: IllegalStateException) {
+            android.util.Log.w("AlarmRinging", "Không báo được cho AlarmService: ${e.message}")
         }
     }
 
