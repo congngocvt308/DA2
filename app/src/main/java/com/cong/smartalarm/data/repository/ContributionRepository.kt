@@ -113,13 +113,21 @@ class ContributionRepository(
     }
 
     /**
+     * Nút "Xoá clip đã thu": xoá mọi clip trong máy và cả phần đã lên máy chủ (chạy nền), giữ đồng ý và mã
+     * người tham gia để thu lại từ đầu. Chỉ xoá trong máy thì clip cũ trên máy chủ vẫn chiếm giới hạn số clip.
+     */
+    suspend fun clearClips() {
+        val token = existingToken()
+        if (token != null) enqueueDelete(token) else workManager.cancelUniqueWork(SYNC_WORK)
+        deleteAll()
+    }
+
+    /**
      * Rút lại đồng ý: xoá dữ liệu trên máy chủ (chạy nền, thử lại khi có mạng), xoá mọi clip và mã người
      * tham gia; lần sau phải đồng ý lại.
      */
     suspend fun withdraw() {
-        val token = existingToken()
-        if (token != null) enqueueDelete(token) else workManager.cancelUniqueWork(SYNC_WORK)
-        deleteAll()
+        clearClips()
         prefs.edit().clear().apply()
         _participantId.value = null
         _consentVersion.value = null

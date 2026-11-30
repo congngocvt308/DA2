@@ -55,6 +55,7 @@ import com.cong.smartalarm.core.designsystem.component.StickerBody
 import com.cong.smartalarm.core.designsystem.component.StickerBorder
 import com.cong.smartalarm.core.designsystem.component.StickerButton
 import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerBackButton
 import com.cong.smartalarm.core.designsystem.component.StickerIconButton
 import com.cong.smartalarm.core.designsystem.component.sticker
 import com.cong.smartalarm.core.designsystem.theme.Sticker
@@ -254,9 +255,7 @@ private fun DetailHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            StickerIconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = "Quay lại" }) {
-                Text("←", style = StickerBody, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
+            StickerBackButton(onClick = onBack)
             Spacer(Modifier.weight(1f))
             StickerIconButton(onClick = onSearchToggle) {
                 Icon(

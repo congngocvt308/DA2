@@ -44,7 +44,9 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import com.cong.smartalarm.core.designsystem.component.SelectionMark
 import com.cong.smartalarm.core.designsystem.component.SoftSurface
+import com.cong.smartalarm.core.designsystem.component.animateSelectionColor
 import com.cong.smartalarm.core.designsystem.component.StickerBody
 import com.cong.smartalarm.core.designsystem.component.StickerDisplay
 import com.cong.smartalarm.core.designsystem.component.StickerFabItem
@@ -239,19 +241,20 @@ private fun AlarmMoreMenu(
                 )
                 listOf(SortType.DEFAULT to "Mặc định", SortType.ACTIVE_FIRST to "Đang hoạt động trước").forEach { (type, label) ->
                     val selected = currentSortType == type
+                    val rowBg by animateSelectionColor(selected, Sticker.Yellow, Sticker.Card)
+                    val color by animateSelectionColor(selected, Sticker.InkText, Sticker.Cream)
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) Sticker.Yellow else Sticker.Card)
+                            .background(rowBg)
                             .selectable(selected = selected, role = Role.RadioButton) { onSort(type) }
                             .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        val color = if (selected) Sticker.InkText else Sticker.Cream
                         Text(label, style = StickerBody, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (selected) Text("✓", style = StickerBody, color = color, fontWeight = FontWeight.ExtraBold)
+                        SelectionMark(selected) { Text("✓", style = StickerBody, color = color, fontWeight = FontWeight.ExtraBold) }
                     }
                 }
                 Box(

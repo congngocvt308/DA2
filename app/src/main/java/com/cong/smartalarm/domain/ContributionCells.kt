@@ -10,9 +10,15 @@ const val ClipsPerCell = 2
 
 /** Loại mẫu: mặt thật, hoặc tấn công bằng ảnh in / điện thoại khác hiện mặt mình để tắt báo thức. */
 enum class ClipKind(val id: String, val title: String, val caption: String, val instruction: String) {
-    Real("real", "Mặt thật", "Tự thu khi bạn tắt báo thức bằng nụ cười", "Nhìn thẳng vào khung và mỉm cười."),
-    Print("print", "Ảnh in", "Cầm ảnh in mặt bạn trước camera", "Đưa ảnh in mặt bạn vào khung. Mặt thật để ngoài khung."),
-    Screen("screen", "Điện thoại khác", "Mở ảnh mặt bạn trên máy khác, đưa trước camera", "Đưa màn hình máy kia vào khung. Mặt thật để ngoài khung.");
+    Real("real", "Mặt thật", "Tự thu khi bạn tắt báo thức", "Nhìn thẳng vào khung và mỉm cười."),
+    Print(
+        "print", "Ảnh in", "Ảnh in khuôn mặt bạn",
+        "Đưa ảnh in khuôn mặt bạn vào khung như khi tắt báo thức, giữ ảnh phẳng. Mặt thật của bạn để ngoài khung"
+    ),
+    Screen(
+        "screen", "Điện thoại khác", "Màn hình hiện ảnh hoặc video mặt bạn",
+        "Đưa màn hình điện thoại khác đang hiện mặt bạn vào khung. Mặt thật của bạn để ngoài khung"
+    );
 
     companion object {
         fun of(id: String): ClipKind? = entries.firstOrNull { it.id == id }

@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -78,10 +82,14 @@ internal fun AlarmLabelField(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(Modifier.size(14.dp).background(Sticker.Yellow, CircleShape))
+        // Bấm "Xong" trên bàn phím: bỏ focus để ẩn bàn phím và con trỏ
+        val focusManager = LocalFocusManager.current
         BasicTextField(
             value = label,
             onValueChange = onLabelChange,
             singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             textStyle = StickerBody.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
             cursorBrush = SolidColor(Sticker.Yellow),
             modifier = Modifier.weight(1f),

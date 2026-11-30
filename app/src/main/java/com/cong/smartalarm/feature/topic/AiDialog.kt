@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -171,11 +173,14 @@ fun AiCreateQuestionBottomSheet(
 
 @Composable
 private fun UploadZoneLayout(isCompact: Boolean, onUploadClick: () -> Unit) {
+    // Co giãn mượt theo trạng thái hàng chờ (đã có file thì thu gọn)
+    val zoneHeight by animateDpAsState(if (isCompact) 64.dp else 130.dp, tween(280), label = "uploadZone")
+    val iconSize by animateDpAsState(if (isCompact) 24.dp else 34.dp, tween(280), label = "uploadIcon")
     CalmCard(
         onClick = onUploadClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (isCompact) 64.dp else 130.dp), // Tự động co giãn diện tích dựa theo trạng thái hàng chờ
+            .height(zoneHeight),
         colors = CardDefaults.cardColors(containerColor = Calm.Raised, contentColor = Calm.Foreground),
         shape = RoundedCornerShape(16.dp)
     ) {
@@ -187,7 +192,7 @@ private fun UploadZoneLayout(isCompact: Boolean, onUploadClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Filled.CloudUpload,
                 contentDescription = "Upload",
-                modifier = Modifier.size(if (isCompact) 24.dp else 34.dp),
+                modifier = Modifier.size(iconSize),
                 tint = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.width(12.dp))

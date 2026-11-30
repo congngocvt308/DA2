@@ -2,16 +2,43 @@ package com.cong.smartalarm.feature.contribution
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.view.MotionEvent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import com.cong.smartalarm.R
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -142,6 +169,10 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
     val repository = remember { context.appContainer.contributionRepository }
     val recorder = remember { ClipRecorder(context, repository) }
     DisposableEffect(recorder) { onDispose { recorder.cancel() } }
+    val focus = remember { FocusController() }
+    // Điểm chạm để vẽ vòng lấy nét (px trong khung camera); đổi khoá mỗi lần chạm để vòng chạy lại
+    var tapPoint by remember { mutableStateOf<Offset?>(null) }
+    var tapKey by remember { mutableIntStateOf(0) }
 
     val clips by repository.clips.collectAsStateWithLifecycle(initialValue = emptyList())
     val count = clips.count { it.kind == kind.id && it.lightLevel == level.id }
@@ -161,9 +192,17 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
     var phase by remember { mutableStateOf(Phase.Waiting) }
     var secondsLeft by remember { mutableIntStateOf(0) }
     var lastSaved by remember { mutableStateOf<ContributionClipEntity?>(null) }
+    // Ảnh mẫu của loại đang thu: mở màn thì hiện to giữa khung rồi tự thu về góc;
+    // chạm để xem lại. Đang hiện to thì không đếm ngược
+    val exampleRes = kind.exampleRes
+    var example by remember { mutableStateOf(if (exampleRes != null) ExampleView.Intro else ExampleView.Small) }
+    LaunchedEffect(Unit) {
+        delay(2_200)
+        if (example == ExampleView.Intro) example = ExampleView.Small
+    }
     // Ô đã đủ 2 clip: vẫn mở được để xem, nhưng không quay thêm
     val full = count >= ClipsPerCell
-    val ready = cameraReady && faces == 1 && lightOk && !full
+    val ready = cameraReady && faces == 1 && lightOk && !full && example == ExampleView.Small
 
     // Đúng khung + đúng sáng liên tục 2 giây -> đếm ngược; lệch giữa chừng thì effect bị huỷ, đếm lại từ đầu
     LaunchedEffect(phase, ready) {
@@ -173,10 +212,12 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
         }
     }
     LaunchedEffect(phase) {
+        // Đang quay: khoá nét và độ sáng để cả clip đồng đều
+        focus.locked = phase == Phase.Recording
         when (phase) {
             Phase.Countdown -> {
                 for (n in 3 downTo 1) { secondsLeft = n; delay(1_000) }
-                recorder.start(kind, presetLevel = level, currentLux = measuredLux)
+                recorder.start(kind, presetLevel = level, currentLux = measuredLux, focus = focus.snapshot())
                 phase = Phase.Recording
             }
             Phase.Recording -> {
@@ -209,6 +250,18 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
             factory = { ctx ->
                 PreviewView(ctx).apply {
                     scaleType = PreviewView.ScaleType.FILL_CENTER
+                    // Chạm để lấy nét + đo sáng tại điểm chạm (như camera thường)
+                    setOnTouchListener { view, event ->
+                        if (event.action == MotionEvent.ACTION_UP) {
+                            val point = meteringPointFactory.createPoint(event.x, event.y)
+                            if (focus.tap(point, event.x / width, event.y / height)) {
+                                tapPoint = Offset(event.x, event.y)
+                                tapKey++
+                            }
+                            view.performClick()
+                        }
+                        true
+                    }
                     val providerFuture = ProcessCameraProvider.getInstance(ctx)
                     providerFuture.addListener({
                         val provider = providerFuture.get()
@@ -217,13 +270,15 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
                             it.setAnalyzer(Executors.newSingleThreadExecutor(), FaceBoxAnalyzer { frame ->
                                 faces = frame.faces
                                 recorder.onFrame(frame)
+                                focus.onFace(frame)
                             })
                         }
                         try {
                             provider.unbindAll()
-                            provider.bindToLifecycle(
+                            val camera = provider.bindToLifecycle(
                                 lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis, recorder.videoCapture
                             )
+                            focus.attach(camera, analysis)
                             cameraReady = true
                         } catch (e: Exception) {
                             cameraFailed = true
@@ -234,11 +289,15 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
         )
 
         // Phủ tối quanh khung oval; viền xanh khi đã sẵn sàng, còn lại màu của mức sáng
-        val ring = when {
-            ready || full || phase != Phase.Waiting -> Contribute.Ok
-            lightStatus == LightStatus.OutOfRange -> Contribute.Warn
-            else -> level.color
-        }
+        val ring by animateColorAsState(
+            when {
+                ready || full || phase != Phase.Waiting -> Contribute.Ok
+                lightStatus == LightStatus.OutOfRange -> Contribute.Warn
+                else -> level.color
+            },
+            tween(250),
+            label = "ovalRing"
+        )
         Canvas(Modifier.fillMaxSize()) {
             val ovalW = 200.dp.toPx()
             val ovalH = 260.dp.toPx()
@@ -252,17 +311,29 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
             drawOval(ring, topLeft = oval.topLeft, size = oval.size, style = Stroke(4.dp.toPx()))
         }
 
-        if (full && phase == Phase.Waiting) {
+        tapPoint?.let { FocusRing(it, tapKey) }
+
+        OverlayVisibility(
+            visible = full && phase == Phase.Waiting,
+            modifier = Modifier.align(BiasAlignment(0f, -0.08f)),
+            enter = fadeIn(tween(250)) + scaleIn(tween(250), initialScale = 0.85f),
+            exit = fadeOut(tween(150))
+        ) {
             Text(
                 "Đủ 2 clip",
                 style = ContributeText,
                 fontSize = 30.sp,
                 lineHeight = 30.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.align(BiasAlignment(0f, -0.08f))
+                fontWeight = FontWeight.ExtraBold
             )
         }
-        if (phase == Phase.Saved) {
+        // Nhãn "Đã lưu" trượt xuống từ trên rồi mờ đi
+        OverlayVisibility(
+            visible = phase == Phase.Saved,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 40.dp),
+            enter = slideInVertically(tween(250)) { -it } + fadeIn(tween(250)),
+            exit = fadeOut(tween(200))
+        ) {
             Text(
                 "Đã lưu clip $count/$ClipsPerCell",
                 style = ContributeText,
@@ -270,21 +341,33 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 40.dp)
                     .background(Contribute.Ok, RoundedCornerShape(16.dp))
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             )
         }
-        if (phase == Phase.Countdown) {
-            Text(
-                "$secondsLeft",
-                style = ContributeText,
-                fontSize = 80.sp,
-                lineHeight = 80.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.align(BiasAlignment(0f, -0.08f))
-            )
+        // Đếm ngược 3-2-1: mỗi số bật to ra rồi mờ, số sau hiện thay
+        OverlayVisibility(
+            visible = phase == Phase.Countdown,
+            modifier = Modifier.align(BiasAlignment(0f, -0.08f)),
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(150))
+        ) {
+            AnimatedContent(
+                targetState = secondsLeft,
+                transitionSpec = {
+                    (scaleIn(tween(250), initialScale = 1.6f) + fadeIn(tween(200))) togetherWith
+                        (scaleOut(tween(200), targetScale = 0.6f) + fadeOut(tween(150)))
+                },
+                label = "countdown"
+            ) { n ->
+                Text(
+                    "$n",
+                    style = ContributeText,
+                    fontSize = 80.sp,
+                    lineHeight = 80.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
         }
 
         StatusPill(
@@ -306,6 +389,20 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 18.dp)
         )
+
+        if (exampleRes != null) {
+            ExampleOverlay(
+                res = exampleRes,
+                big = example != ExampleView.Small,
+                // Đang quay thì không mở to (che mất khung đang canh)
+                enabled = phase != Phase.Recording,
+                onToggle = {
+                    example = if (example == ExampleView.Small) ExampleView.Big else ExampleView.Small
+                    if (phase == Phase.Countdown) phase = Phase.Waiting
+                },
+                onClose = { example = ExampleView.Small }
+            )
+        }
     }
 
     Column(
@@ -345,6 +442,90 @@ private fun ColumnScope.CaptureContent(kind: ClipKind, level: LightLevel, onDone
     }
 }
 
+private enum class ExampleView { Intro, Big, Small }
+
+private val ClipKind.exampleRes: Int?
+    get() = when (this) {
+        ClipKind.Real -> R.drawable.contribution_example_real
+        ClipKind.Print -> R.drawable.contribution_example_print
+        ClipKind.Screen -> R.drawable.contribution_example_screen
+    }
+
+/** Nền tối phủ khung camera khi ảnh mẫu đang to. */
+private val ExampleDim = Color(0xC7030511)
+private val ExampleEasing = FastOutSlowInEasing
+
+/**
+ * Ảnh mẫu trong khung camera (thiết kế v3, màn 02). To: 176×220 giữa khung, phủ tối, nhãn "Làm như ảnh này";
+ * chạm nền tối hoặc ảnh để thu. Nhỏ: 64×80 ở góc dưới trái (trên dòng trạng thái), nhãn "Mẫu"; chạm để mở to.
+ */
+@Composable
+private fun BoxScope.ExampleOverlay(res: Int, big: Boolean, enabled: Boolean, onToggle: () -> Unit, onClose: () -> Unit) {
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val move = tween<Dp>(550, easing = ExampleEasing)
+        val width by animateDpAsState(if (big) 176.dp else 64.dp, move, label = "exampleW")
+        val height by animateDpAsState(if (big) 220.dp else 80.dp, move, label = "exampleH")
+        val x by animateDpAsState(if (big) (maxWidth - 176.dp) / 2 else 14.dp, move, label = "exampleX")
+        // Nhỏ: nằm trên dòng trạng thái ở đáy khung (đáy 18 + cao ~36) để không che chữ
+        val y by animateDpAsState(if (big) maxHeight * 0.45f - 110.dp else maxHeight - 146.dp, move, label = "exampleY")
+        val radius by animateDpAsState(if (big) 20.dp else 12.dp, move, label = "exampleR")
+        val dim by animateFloatAsState(if (big) 1f else 0f, tween(450), label = "exampleDim")
+        val labelShift by animateDpAsState(if (big) 0.dp else 8.dp, move, label = "exampleLabel")
+        val tag by animateFloatAsState(if (big) 0f else 1f, tween(300), label = "exampleTag")
+
+        if (dim > 0f) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = dim }
+                    .background(ExampleDim)
+                    .then(if (big) Modifier.clickable(interactionSource = null, indication = null, onClick = onClose) else Modifier)
+            )
+            Text(
+                "Làm như ảnh này",
+                style = ContributeText,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = maxHeight * 0.45f - 150.dp + labelShift)
+                    .graphicsLayer { alpha = dim }
+            )
+        }
+        val shape = RoundedCornerShape(radius)
+        Box(
+            Modifier
+                .offset(x = x, y = y)
+                .size(width, height)
+                .shadow(12.dp, shape)
+                .clip(shape)
+                .border(2.dp, Color.White, shape)
+                .clickable(enabled = enabled, role = Role.Button, onClickLabel = if (big) "Thu nhỏ ảnh mẫu" else "Xem ảnh mẫu", onClick = onToggle)
+        ) {
+            Image(
+                painterResource(res),
+                contentDescription = "Ảnh mẫu",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Text(
+                "Mẫu",
+                style = ContributeText,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = tag }
+                    .background(ExampleDim.copy(alpha = 0.7f))
+                    .padding(vertical = 3.dp)
+            )
+        }
+    }
+}
+
 /** Thẻ "Mức cần đạt": biểu tượng mức sáng, nhãn trạng thái và thanh Sáng → Tối có vạch "Bây giờ". */
 @Composable
 private fun LightCard(level: LightLevel, lux: Float?, status: LightStatus?, hasSensor: Boolean) {
@@ -363,7 +544,8 @@ private fun LightCard(level: LightLevel, lux: Float?, status: LightStatus?, hasS
                 Text(level.title, style = ContributeText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             if (status != null) {
-                val color = if (status == LightStatus.Ok) Contribute.Ok else Contribute.Warn
+                // Bề rộng cố định + màu đổi mượt: nhãn đổi chữ không làm co giãn hàng
+                val color by animateColorAsState(if (status == LightStatus.Ok) Contribute.Ok else Contribute.Warn, tween(200), label = "lightStatus")
                 Text(
                     when (status) {
                         LightStatus.Ok -> "✓ Đúng mức"
@@ -375,9 +557,12 @@ private fun LightCard(level: LightLevel, lux: Float?, status: LightStatus?, hasS
                     color = color,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
                     modifier = Modifier
+                        .width(104.dp)
                         .background(color.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(vertical = 5.dp)
                 )
             }
         }
@@ -389,20 +574,7 @@ private fun LightCard(level: LightLevel, lux: Float?, status: LightStatus?, hasS
                 Text("Sáng", style = ContributeText, color = Contribute.Zero, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (out) "Ngoài phạm vi" else "Tối", style = ContributeText, color = Contribute.Zero, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
-            if (status != null && status != LightStatus.Ok) {
-                Text(
-                    when (status) {
-                        LightStatus.TooBright -> "Phòng đang sáng hơn mức này, tắt bớt đèn"
-                        LightStatus.OutOfRange -> "Phòng quá tối để camera nhận diện. Bật thêm đèn."
-                        else -> "Phòng đang tối hơn mức này, bật thêm đèn"
-                    },
-                    style = ContributeText,
-                    color = Contribute.Warn,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+            // Không thêm dòng gợi ý khi lệch mức: thẻ giữ nguyên chiều cao, chỉ vạch "Bây giờ" trên thanh di chuyển
         } else {
             Text(
                 "Máy không đo được ánh sáng. Hãy quay lúc ${level.whenToRecord.lowercase()}.",
@@ -504,18 +676,64 @@ private fun LightMeter(level: LightLevel, lux: Float?, out: Boolean) {
     }
 }
 
+/**
+ * Lớp chữ nổi trên khung camera hiện / ẩn có hiệu ứng. Tách ra hàm riêng vì khung camera nằm trong một Column:
+ * gọi AnimatedVisibility trực tiếp ở đó sẽ bị hiểu thành bản ColumnScope.
+ */
+@Composable
+private fun OverlayVisibility(
+    visible: Boolean,
+    modifier: Modifier,
+    enter: EnterTransition,
+    exit: ExitTransition,
+    content: @Composable () -> Unit
+) {
+    AnimatedVisibility(visible = visible, modifier = modifier, enter = enter, exit = exit) { content() }
+}
+
+/** Vòng lấy nét tại điểm chạm: co từ 1,4 lần về kích thước thật, giữ một lúc rồi mờ đi. [key] đổi = chạy lại. */
+@Composable
+private fun FocusRing(center: Offset, key: Int) {
+    val scale = remember { androidx.compose.animation.core.Animatable(1.4f) }
+    val alpha = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(key) {
+        scale.snapTo(1.4f)
+        alpha.snapTo(1f)
+        scale.animateTo(1f, tween(220))
+        delay(700)
+        alpha.animateTo(0f, tween(300))
+    }
+    val sizePx = with(LocalDensity.current) { FocusRingSize.toPx() }
+    Canvas(
+        Modifier
+            .offset { IntOffset((center.x - sizePx / 2).roundToInt(), (center.y - sizePx / 2).roundToInt()) }
+            .size(FocusRingSize)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+                this.alpha = alpha.value
+            }
+    ) {
+        drawCircle(Contribute.Accent, radius = size.minDimension / 2 - 2.dp.toPx(), style = Stroke(2.dp.toPx()))
+    }
+}
+
+private val FocusRingSize = 64.dp
+
 @Composable
 private fun StatusPill(text: String, recording: Boolean, modifier: Modifier = Modifier) {
+    // Chữ đổi thì viên co giãn mượt theo độ dài; chấm đỏ "đang quay" mờ vào / ra
     Row(
         modifier = modifier
             .background(Contribute.Background, CircleShape)
+            .animateContentSize(tween(200))
             .padding(horizontal = 20.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (recording) {
+        AnimatedVisibility(visible = recording, enter = fadeIn(tween(150)) + expandHorizontally(tween(150)), exit = fadeOut(tween(150)) + shrinkHorizontally(tween(150))) {
             Box(
                 Modifier
+                    .padding(end = 8.dp)
                     .size(8.dp)
                     .background(Contribute.Danger, CircleShape)
             )

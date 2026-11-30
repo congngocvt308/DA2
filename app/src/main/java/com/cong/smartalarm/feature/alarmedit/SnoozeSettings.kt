@@ -17,6 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import com.cong.smartalarm.core.designsystem.component.SelectionColorMillis
+import com.cong.smartalarm.core.designsystem.component.animateSelectionColor
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,7 +54,8 @@ fun SnoozeSettingsSection(
             CalmSwitch(checked = isSnoozeEnabled, onCheckedChange = null)
         }
         Spacer(modifier = Modifier.height(10.dp))
-        Box(Modifier.alpha(if (isSnoozeEnabled) 1f else 0.4f)) {
+        val rowAlpha by animateFloatAsState(if (isSnoozeEnabled) 1f else 0.4f, tween(SelectionColorMillis), label = "snoozeRow")
+        Box(Modifier.alpha(rowAlpha)) {
             SettingsRow(onClick = onDurationClick, enabled = isSnoozeEnabled) {
                 Text(
                     text = "Khoảng thời gian",
@@ -101,17 +107,19 @@ fun SnoozeDurationDialog(
                 LazyColumn {
                     items(options) { duration ->
                         val isSelected = (duration == currentDuration)
+                        val rowBg by animateSelectionColor(isSelected, Calm.Raised, Color.Transparent)
+                        val textColor by animateSelectionColor(isSelected, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurface)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onDurationSelected(duration) }
-                                .background(if (isSelected) Calm.Raised else Color.Transparent)
+                                .background(rowBg)
                                 .padding(vertical = 12.dp, horizontal = 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "$duration phút",
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                color = textColor,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
                         }

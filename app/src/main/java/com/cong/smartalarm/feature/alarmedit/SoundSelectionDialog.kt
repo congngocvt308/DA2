@@ -21,7 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cong.smartalarm.core.designsystem.component.SelectionMark
 import com.cong.smartalarm.core.designsystem.component.StickerBody
+import com.cong.smartalarm.core.designsystem.component.animateSelectionColor
 import com.cong.smartalarm.core.designsystem.component.StickerBorder
 import com.cong.smartalarm.core.designsystem.component.StickerFlatButton
 import com.cong.smartalarm.core.designsystem.component.StickerSheet
@@ -120,11 +122,12 @@ fun SoundSelectionDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    val ring by animateSelectionColor(selected, Sticker.Yellow, Sticker.Faint)
                     Box(
-                        Modifier.size(24.dp).border(StickerBorder, if (selected) Sticker.Yellow else Sticker.Faint, CircleShape),
+                        Modifier.size(24.dp).border(StickerBorder, ring, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (selected) Box(Modifier.size(11.dp).background(Sticker.Yellow, CircleShape))
+                        SelectionMark(selected) { Box(Modifier.size(11.dp).background(Sticker.Yellow, CircleShape)) }
                     }
                     Text(item.title, style = StickerBody, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }

@@ -8,6 +8,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -115,9 +118,14 @@ fun AlarmSettingsScreen(
         showDiscardDialog = true
     }
 
+    // Tải xong thì nội dung hiện dần thay cho vòng xoay, không bật đột ngột
+    val appear = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, tween(220)) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer { alpha = appear.value }
     ){
         Column(modifier = Modifier.fillMaxSize()) {
             // --- THANH TIÊU ĐỀ: NÚT KÍNH TRÒN + TIÊU ĐỀ ---

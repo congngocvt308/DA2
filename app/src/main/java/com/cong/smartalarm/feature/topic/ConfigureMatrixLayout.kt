@@ -3,6 +3,7 @@ package com.cong.smartalarm.feature.topic
 import com.cong.smartalarm.core.designsystem.component.CalmSlider
 import com.cong.smartalarm.core.designsystem.component.CalmButton
 import com.cong.smartalarm.core.designsystem.theme.Calm
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -58,7 +59,9 @@ internal fun ConfigureMatrixLayout(
             selectedLeadingIconColor = Calm.Primary
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // animateContentSize: dấu ✓ hiện ra thì chip giãn mượt thay vì nhảy
             FilterChip(
+                modifier = Modifier.animateContentSize(),
                 selected = easyPreset,
                 onClick = { onPresetSelect(false) },
                 label = { Text("Chế độ 'Dễ thở' (3-1-0)") },
@@ -69,6 +72,7 @@ internal fun ConfigureMatrixLayout(
                 shape = RoundedCornerShape(12.dp)
             )
             FilterChip(
+                modifier = Modifier.animateContentSize(),
                 selected = hardPreset,
                 onClick = { onPresetSelect(true) },
                 label = { Text("Chế độ 'Try-hard' (1-3-2)") },

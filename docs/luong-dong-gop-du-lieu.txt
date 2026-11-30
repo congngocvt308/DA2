@@ -46,15 +46,25 @@ Tab Báo thức  ->  nút ⋮ góc phải trên  ->  "Đóng góp dữ liệu".
 ------------------------------------------------------------
 (A) MÀN ĐỒNG Ý  (hiện lần đầu, và khi nội dung đồng ý đổi phiên bản)
 ------------------------------------------------------------
-- Phiên bản nội dung hiện tại: 2 (bản 1 chưa nói tới máy chủ).
-- Giải thích ngắn: chỉ quay hình, không ghi âm, video có cả khung cảnh
-  quanh bạn; lưu trong máy, không vào thư viện ảnh; bấm Gửi thì clip lên
-  máy chủ Cloudflare (khu vực châu Á – Thái Bình Dương); không lưu tên, chỉ
-  một mã ngẫu nhiên; chỉ dùng cho đồ án, xoá khỏi máy chủ khi đồ án kết thúc;
-  xoá/rút lại lúc nào cũng được, kể cả trên máy chủ.
+- Phiên bản nội dung hiện tại: 2 (bản 1 chưa nói tới máy chủ). Giao diện
+  chiếu chỉ (thiết kế v3) chỉ đổi cách trình bày, không đổi nội dung, nên
+  không tăng phiên bản.
+- Tiêu đề "Đại ca cho em mượn cái mặt vài giây", dòng phụ "Để báo thức biết
+  ai thật, ai ảnh dỏm." Bên dưới là cuộn chiếu chỉ (2 trục gỗ, giấy vàng,
+  "奉天承運 / Phụng thiên thừa vận, chiếu viết:", ấn đỏ, "欽此 / Khâm thử.")
+  với 6 điều (一…六):
+    一 Chỉ quay hình, không ghi âm   – Khung có cả phòng, dọn xíu nhé
+    二 Nằm trong máy                 – Không lọt vào thư viện ảnh
+    三 Bấm Gửi mới bay đi            – Lên Cloudflare, châu Á – Thái Bình Dương
+    四 Ẩn danh                       – Không tên, chỉ một mã ngẫu nhiên
+    五 Xong đồ án là xoá             – Máy chủ dọn sạch
+    六 Đổi ý lúc nào cũng được       – Xoá hoặc rút lại, kể cả trên máy chủ
+  Font Noto Serif / Noto Serif TC trong res/font chỉ chứa đúng các chữ trên:
+  sửa chữ trên chiếu thì phải tải lại font (Google Fonts, tham số text=).
 - Người đã đồng ý bản 1 sẽ thấy lại màn này với dòng "Nội dung đã thay đổi".
   Đồng ý lại thì giữ nguyên mã cũ.
-- Bấm "Đồng ý và bắt đầu":
+- "Để đại ca nghĩ đã": quay lại, không lưu gì.
+- Bấm "Duyệt, quay thôi":
     + App tạo một mã người tham gia ngẫu nhiên (UUID), nếu chưa có.
     + Lưu mã, phiên bản nội dung đồng ý và thời điểm đồng ý vào máy.
 - Từ lần sau mở thẳng màn (B).
@@ -80,15 +90,19 @@ Phần giữa: 3 hàng, mỗi hàng là một mức sáng (Sáng / Tối vừa /
 
   Cách đo "phòng bạn lúc này":
     - Mở màn: lấy ngay số đo đầu tiên.
-    - Sau đó cứ 30 giây lấy đúng số đo tại thời điểm đó, nên hàng mở
-      rộng chỉ đổi tối đa 30 giây một lần.
+    - Sau đó cứ 10 giây lấy đúng số đo tại thời điểm đó, nên hàng mở
+      rộng chỉ đổi tối đa 10 giây một lần. Nút "Đo lại" đo ngay.
     - Máy không có cảm biến: đoán theo giờ (6h–16h Sáng, 17h–21h Tối vừa,
       còn lại Rất tối).
     - Đây chỉ là gợi ý. Người dùng vẫn bấm được mọi ô.
 
 Phần dưới:
-  - "Xoá clip đã thu": hỏi lại rồi xoá mọi clip trong máy. Clip đã lên
-    máy chủ vẫn giữ.
+  - "Xoá clip đã thu": hỏi lại rồi xoá mọi clip trong máy và xếp việc xoá
+    các clip đã lên máy chủ (chạy nền như "Rút lại đồng ý"). Giữ đồng ý và
+    mã người tham gia để thu lại từ đầu. (Trước đây chỉ xoá trong máy, nên
+    clip cũ trên máy chủ vẫn chiếm giới hạn số clip mỗi người.)
+  - Máy chủ nhận tối đa 25 clip mỗi người (18 cần thu + 7 dư cho clip thu
+    lại). Vượt thì báo "Máy chủ đã đủ clip của bạn".
   - "Rút lại đồng ý": hỏi lại, xoá mọi clip trong máy, xoá mã người tham
     gia, và xếp việc xoá dữ liệu trên máy chủ (chạy nền, mất mạng thì đợi
     có mạng mới xoá). Lần sau vào phải đồng ý lại từ đầu.
@@ -120,14 +134,31 @@ Trên cùng: ✕ (đóng), tên "Loại · Mức sáng", số clip đã có "n/2
 Giữa: khung camera trước, phủ tối quanh một hình oval.
 Dưới khung: câu hướng dẫn theo loại:
   - Mặt thật       : "Nhìn thẳng vào khung và mỉm cười."
-  - Ảnh in         : "Đưa ảnh in mặt bạn vào khung. Mặt thật để ngoài khung."
-  - Điện thoại khác: "Đưa màn hình máy kia vào khung. Mặt thật để ngoài khung."
+  - Ảnh in         : "Đưa ảnh in khuôn mặt bạn vào khung như khi tắt báo thức,
+                      giữ ảnh phẳng. Mặt thật của bạn để ngoài khung"
+  - Điện thoại khác: "Đưa màn hình điện thoại khác đang hiện mặt bạn vào khung.
+                      Mặt thật của bạn để ngoài khung"
+Ảnh mẫu (cả 3 loại; res/drawable-nodpi/contribution_example_*):
+  - Mở màn: ảnh hiện to giữa khung, nền tối, nhãn "Làm như ảnh này", 2,2 giây
+    rồi thu về góc dưới trái (nhãn "Mẫu").
+  - Chạm ảnh nhỏ: mở to lại (đang đếm ngược thì dừng). Chạm nền tối / ảnh to: thu.
+  - Ảnh đang to thì không đếm ngược; đang quay thì không mở to được.
 Thẻ "Mức cần đạt":
   - Tên mức cần quay + nhãn "✓ Đúng mức" / "Quá sáng" / "Quá tối".
   - Thanh Sáng → Tối: đoạn của mức cần đạt được tô sáng, vạch trắng
     "Bây giờ" chạy LIÊN TỤC theo số đo cảm biến.
-  - Sai mức thì có thêm câu gợi ý: "Phòng đang sáng hơn mức này, tắt bớt
-    đèn" hoặc "... tối hơn ..., bật thêm đèn".
+  - Độ sáng đổi thì chỉ vạch "Bây giờ" và nhãn trạng thái đổi; thẻ giữ
+    nguyên chiều cao (không có dòng gợi ý thêm, để khung không bị đẩy).
+
+Lấy nét + đo sáng (như camera thường):
+  - Tự động theo mặt: khi thấy đúng 1 mặt, camera lấy nét và đo sáng vào
+    giữa mặt; chỉ đặt lại khi mặt dịch quá 8% khung, tối đa 1 lần/giây.
+  - Chạm vào khung: lấy nét + đo sáng tại điểm chạm (vòng vàng hiện ở
+    chỗ chạm), tạm ngưng tự động 6 giây.
+  - Lúc đang quay: khoá cả hai, nét và độ sáng không đổi trong clip.
+  - Camera trước không có lấy nét tự động thì chỉ đổi điểm đo sáng.
+  - meta.json ghi lần đặt cuối trước khi quay ("focus": auto_face / tap /
+    none, vị trí, bao lâu trước khi quay); schema = 2.
 
 Điều kiện được quay (cả 4 phải đúng cùng lúc):
   1. Camera đã sẵn sàng.
@@ -161,9 +192,10 @@ Khác:
 ------------------------------------------------------------
 (D) MÀN CẢM ƠN
 ------------------------------------------------------------
-- Còn thiếu mục: "Cảm ơn đại ca", "Đã nhận N clip...", "Còn X mục, bạn có
-  thể thu tiếp khi tiện." + nút "Thu tiếp" (về B) + "Về màn hình chính".
-- Đủ cả 9 mục: "Cảm ơn bạn rất nhiều", "Bạn đã đóng góp đủ 18 clip..."
+- Còn thiếu mục: "Cảm ơn đại ca!", "Đã nhận N clip. Báo thức giờ đã quen mặt
+  đại ca hơn chút...", "Còn X mục nữa, rảnh thì quay tiếp giúp em nhé."
+  + nút "Thu tiếp" (về B) + "Về màn hình chính".
+- Đủ cả 9 mục: "Đại ca đỉnh quá!", "Đủ 18 clip, không thiếu một cái..."
   + chỉ nút "Về màn hình chính".
 
 ============================================================

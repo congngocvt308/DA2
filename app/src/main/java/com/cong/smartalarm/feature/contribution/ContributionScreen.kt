@@ -1,7 +1,15 @@
 package com.cong.smartalarm.feature.contribution
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -29,12 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CloudUpload
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,7 +46,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -89,12 +91,16 @@ fun ContributionScreen(
         repository.resetLegacySentFlags()
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Contribute.Background)
-    ) {
-        if (participantId != null && acceptedVersion == ContributionRepository.CONSENT_VERSION) {
+    val consented = participantId != null && acceptedVersion == ContributionRepository.CONSENT_VERSION
+    // Bấm "Đồng ý" (hoặc rút lại đồng ý): màn đồng ý và danh sách mờ chéo sang nhau
+    Crossfade(
+        targetState = consented,
+        animationSpec = tween(300),
+        modifier = Modifier.fillMaxSize().background(Contribute.Background),
+        label = "consent"
+    ) { showChecklist ->
+    Column(Modifier.fillMaxSize()) {
+        if (showChecklist) {
             ChecklistContent(repository, onBack, onCapture, onHome)
             return@Column
         }
@@ -116,78 +122,94 @@ fun ContributionScreen(
             )
         }
 
-        ConsentContent(changed = participantId != null, onAgree = repository::giveConsent)
+        ConsentContent(changed = participantId != null, onAgree = repository::giveConsent, onDecline = onBack)
+    }
     }
 }
 
-/** [changed] = người dùng đã đồng ý bản cũ, nay nội dung đổi (thêm gửi lên máy chủ) nên phải đọc lại. */
+/**
+ * Màn đồng ý dạng chiếu chỉ ([ConsentEdict]). [changed] = người dùng đã đồng ý bản cũ, nay nội dung đổi
+ * nên phải đọc lại.
+ */
 @Composable
-private fun ConsentContent(changed: Boolean, onAgree: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 26.dp)
-            .padding(bottom = 20.dp)
-    ) {
-        Spacer(Modifier.height(16.dp))
-        Text("Góp vài clip cho đồ án", style = ContributeText, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Quay mặt bạn vài giây để thử mô hình chống giả mạo khi phòng tối.",
-            style = ContributeText,
-            color = Contribute.Muted,
-            fontSize = 15.sp,
-            lineHeight = 23.sp
-        )
-        if (changed) {
-            Spacer(Modifier.height(10.dp))
+private fun ConsentContent(changed: Boolean, onAgree: () -> Unit, onDecline: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
+        ) {
             Text(
-                "Nội dung đã thay đổi: clip giờ được gửi lên máy chủ. Bạn đọc lại giúp nhé.",
+                "Đại ca cho em mượn cái mặt vài giây",
                 style = ContributeText,
-                color = Contribute.Warn,
+                fontSize = 25.sp,
+                lineHeight = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.02).em
+            )
+            Text(
+                "Để báo thức biết ai thật, ai ảnh dỏm.",
+                style = ContributeText,
+                color = Contribute.TabText,
                 fontSize = 14.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.SemiBold
+                lineHeight = 20.sp,
+                modifier = Modifier.padding(top = 6.dp)
             )
+            if (changed) {
+                Text(
+                    "Nội dung đã thay đổi, đại ca đọc lại giúp em nhé.",
+                    style = ContributeText,
+                    color = Contribute.Warn,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+            ConsentEdict(Modifier.padding(top = 10.dp))
         }
-        Spacer(Modifier.height(20.dp))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            ConsentPoint(Icons.Outlined.Videocam, "Chỉ quay hình, không ghi âm. Video có cả khung cảnh quanh bạn")
-            ConsentPoint(Icons.Outlined.PhoneAndroid, "Lưu trong máy, không vào thư viện ảnh")
-            ConsentPoint(
-                Icons.Outlined.CloudUpload,
-                "Khi bạn bấm Gửi, clip được gửi lên máy chủ Cloudflare (khu vực châu Á – Thái Bình Dương)"
-            )
-            ConsentPoint(Icons.Outlined.Lock, "Không lưu tên, chỉ một mã ngẫu nhiên")
-            ConsentPoint(Icons.Outlined.School, "Chỉ dùng cho đồ án, xoá khỏi máy chủ khi đồ án kết thúc")
-            ConsentPoint(Icons.Outlined.DeleteOutline, "Xoá hoặc rút lại lúc nào cũng được, kể cả trên máy chủ")
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Contribute.Hairline))
+        Column(
+            Modifier
+                .navigationBarsPadding()
+                .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            PrimaryButton("Duyệt, quay thôi", onAgree, height = 54.dp, weight = FontWeight.ExtraBold)
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(role = Role.Button, onClick = onDecline),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Để đại ca nghĩ đã", style = ContributeText, color = Contribute.TabText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
-        Spacer(Modifier.height(16.dp))
-        PrimaryButton("Đồng ý và bắt đầu", onAgree)
     }
 }
 
+/** Nút chính vàng, bo tròn hẳn. */
 @Composable
-private fun ConsentPoint(icon: ImageVector, text: String) {
-    Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = Contribute.Accent, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(text, style = ContributeText, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
-    }
-}
-
-/** Nút chính vàng, cao 56, bo tròn hẳn. */
-@Composable
-internal fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 56.dp,
+    weight: FontWeight = FontWeight.Bold
+) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .background(Contribute.Accent, RoundedCornerShape(28.dp))
+            .height(height)
+            .clip(RoundedCornerShape(height / 2))
+            .background(Contribute.Accent)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = ContributeText, color = Contribute.OnAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(text, style = ContributeText, color = Contribute.OnAccent, fontSize = 16.sp, fontWeight = weight)
     }
 }
 
@@ -298,7 +320,8 @@ private fun ChecklistContent(
         if (activeUpload != null) repository.startUpload(restart = true)
     }
 
-    val sent = sentCount
+    // Gửi xong: danh sách mờ chéo sang màn cảm ơn (và ngược lại khi bấm "Thu tiếp")
+    Crossfade(targetState = sentCount, animationSpec = tween(300), label = "thanks") { sent ->
     if (sent != null) {
         ThanksContent(
             sent = sent,
@@ -307,10 +330,7 @@ private fun ChecklistContent(
             onMore = { sentCount = null },
             onHome = onHome
         )
-        return
-    }
-
-    Column(Modifier.fillMaxSize()) {
+    } else Column(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 24.dp),
@@ -425,6 +445,7 @@ private fun ChecklistContent(
             onToggleMobile = { allow -> if (allow) askMobile = true else setMobile(false) }
         )
     }
+    }
 
     if (askMobile) {
         CalmAlertDialog(
@@ -456,7 +477,7 @@ private fun ChecklistContent(
                     onClick = {
                         confirm = null
                         when (action) {
-                            Confirm.DeleteClips -> scope.launch { repository.deleteAll() }
+                            Confirm.DeleteClips -> scope.launch { repository.clearClips() }
                             Confirm.Withdraw -> scope.launch { repository.withdraw() }
                             Confirm.CancelUpload -> repository.cancelUpload()
                         }
@@ -470,7 +491,7 @@ private fun ChecklistContent(
 }
 
 private enum class Confirm(val title: String, val body: String, val confirm: String, val dismiss: String = "Huỷ") {
-    DeleteClips("Xoá clip đã thu?", "Mọi clip trong máy sẽ bị xoá. Clip đã gửi lên máy chủ vẫn giữ.", "Xoá"),
+    DeleteClips("Xoá clip đã thu?", "Xoá mọi clip trong máy và các clip đã gửi lên máy chủ. Bạn có thể thu lại từ đầu.", "Xoá"),
     Withdraw("Rút lại đồng ý?", "Xoá mọi clip trong máy và trên máy chủ, ngừng thu dữ liệu.", "Rút lại"),
     CancelUpload(
         "Huỷ gửi?",
@@ -495,16 +516,25 @@ private fun SendBar(
     onToggleMobile: (Boolean) -> Unit
 ) {
     val deleting = active != null && ContributionRepository.TAG_DELETE in active.tags
-    val uploading = active != null && !deleting
+    val mode = when {
+        deleting -> SendMode.Deleting
+        active != null -> SendMode.Uploading
+        else -> SendMode.Idle
+    }
     Column(
         Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 20.dp)
+            .animateContentSize(tween(250))
     ) {
-        if (error != null && active == null) {
+        AnimatedVisibility(
+            visible = error != null && active == null,
+            enter = expandVertically(tween(200)) + fadeIn(tween(200)),
+            exit = shrinkVertically(tween(150)) + fadeOut(tween(150))
+        ) {
             Text(
-                error,
+                error.orEmpty(),
                 style = ContributeText,
                 color = Contribute.Warn,
                 fontSize = 13.sp,
@@ -512,55 +542,70 @@ private fun SendBar(
                 modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
             )
         }
-        if (deleting) {
-            Text(
-                "Đang huỷ và xoá phần đã gửi trên máy chủ…",
-                style = ContributeText,
-                color = Contribute.Muted,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(vertical = 16.dp)
-            )
-            return@Column
+        if (mode != SendMode.Deleting) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .toggleable(value = allowMobile, role = Role.Switch, onValueChange = onToggleMobile),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Cho phép gửi bằng 4G",
+                    style = ContributeText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                CalmSwitch(checked = allowMobile, onCheckedChange = null, colors = ContributeSwitchColors)
+            }
+            Spacer(Modifier.height(10.dp))
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .toggleable(value = allowMobile, role = Role.Switch, onValueChange = onToggleMobile),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Cho phép gửi bằng 4G",
-                style = ContributeText,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-            CalmSwitch(checked = allowMobile, onCheckedChange = null, colors = ContributeSwitchColors)
-        }
-        Spacer(Modifier.height(10.dp))
-        if (uploading && active != null) {
-            UploadProgress(active, allowMobile, onCancel)
-            return@Column
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .background(if (unsent > 0) Contribute.Accent else Contribute.Raised, RoundedCornerShape(26.dp))
-                .clickable(enabled = unsent > 0, role = Role.Button, onClick = onSend),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                if (unsent > 0) "Gửi $unsent clip đã thu" else "Chưa có clip mới để gửi",
-                style = ContributeText,
-                color = if (unsent > 0) Contribute.OnAccent else Contribute.Muted,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
+        // Nút Gửi ↔ tiến độ ↔ đang huỷ: mờ chéo, chiều cao co giãn theo
+        AnimatedContent(
+            targetState = mode,
+            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) },
+            label = "sendBar"
+        ) { shown ->
+            when (shown) {
+                SendMode.Deleting -> Text(
+                    "Đang huỷ và xoá phần đã gửi trên máy chủ…",
+                    style = ContributeText,
+                    color = Contribute.Muted,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                )
+                SendMode.Uploading -> Column {
+                    // Việc vừa xong thì active thành null trước khi khối này mờ đi: giữ khung trống
+                    if (active != null && !deleting) UploadProgress(active, allowMobile, onCancel)
+                }
+                SendMode.Idle -> {
+                    val enabled = unsent > 0
+                    val bg by animateColorAsState(if (enabled) Contribute.Accent else Contribute.Raised, tween(200), label = "sendBg")
+                    val fg by animateColorAsState(if (enabled) Contribute.OnAccent else Contribute.Muted, tween(200), label = "sendFg")
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .background(bg, RoundedCornerShape(26.dp))
+                            .clickable(enabled = enabled, role = Role.Button, onClick = onSend),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            if (enabled) "Gửi $unsent clip đã thu" else "Chưa có clip mới để gửi",
+                            style = ContributeText,
+                            color = fg,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
         }
     }
 }
+
+private enum class SendMode { Idle, Uploading, Deleting }
 
 private val ContributeSwitchColors = StickerSwitchColors(
     onTrack = Contribute.Accent,
@@ -576,6 +621,8 @@ private fun UploadProgress(info: WorkInfo, allowMobile: Boolean, onCancel: () ->
     val sent = info.progress.getLong(ContributionUploadWorker.KeySent, 0)
     val total = info.progress.getLong(ContributionUploadWorker.KeyTotal, 0)
     val fraction = if (total > 0) (sent.toFloat() / total).coerceIn(0f, 1f) else 0f
+    // Tiến độ báo về mỗi 0,5 giây: thanh chạy mượt giữa hai lần báo thay vì nhảy bậc
+    val shownFraction by animateFloatAsState(fraction, tween(450), label = "uploadFraction")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             when {
@@ -611,7 +658,7 @@ private fun UploadProgress(info: WorkInfo, allowMobile: Boolean, onCancel: () ->
     ) {
         Box(
             Modifier
-                .fillMaxWidth(fraction)
+                .fillMaxWidth(shownFraction)
                 .fillMaxHeight()
                 .background(Contribute.Accent, RoundedCornerShape(3.dp))
         )
@@ -671,16 +718,7 @@ private fun LevelSection(
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
-                if (isRoom && reading.out) {
-                    Text(
-                        "Phòng quá tối để đo",
-                        style = ContributeText,
-                        color = Contribute.Warn,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
+                // Quá tối (< 1 lux): không thêm dòng chữ (làm khung nhảy); ô mờ đi và cột sóng tắt là đủ báo
             }
             if (isRoom) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -848,15 +886,15 @@ private fun ThanksContent(sent: Int, collected: Int, remaining: Int, onMore: () 
                 Icon(Icons.Rounded.Check, contentDescription = null, tint = Contribute.OnAccent, modifier = Modifier.size(40.dp))
             }
             Text(
-                if (allDone) "Cảm ơn bạn rất nhiều" else "Cảm ơn đại ca",
+                if (allDone) "Đại ca đỉnh quá!" else "Cảm ơn đại ca!",
                 style = ContributeText,
                 fontSize = 26.sp,
                 lineHeight = 32.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
-                if (allDone) "Bạn đã đóng góp đủ $collected clip. Chúng tôi trân trọng thời gian bạn đã dành ra."
-                else "Đã nhận $sent clip. Mỗi clip giúp báo thức nhận ra bạn tốt hơn.",
+                if (allDone) "Đủ $collected clip, không thiếu một cái. Từ nay báo thức nhìn mặt là nhận ra đại ca, kể cả lúc tóc rối, mắt nhắm mắt mở."
+                else "Đã nhận $sent clip. Báo thức giờ đã quen mặt đại ca hơn chút, sắp hết đường giả danh rồi.",
                 style = ContributeText,
                 color = Contribute.TabText,
                 fontSize = 15.sp,
@@ -864,7 +902,7 @@ private fun ThanksContent(sent: Int, collected: Int, remaining: Int, onMore: () 
             )
             if (!allDone) {
                 Text(
-                    "Còn $remaining mục, bạn có thể thu tiếp khi tiện.",
+                    "Còn $remaining mục nữa, rảnh thì quay tiếp giúp em nhé.",
                     style = ContributeText,
                     color = Contribute.Muted,
                     fontSize = 14.sp,

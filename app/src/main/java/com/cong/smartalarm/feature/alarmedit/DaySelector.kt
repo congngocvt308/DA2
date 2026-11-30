@@ -8,6 +8,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import com.cong.smartalarm.core.designsystem.component.animateSelectionColor
+import com.cong.smartalarm.core.designsystem.component.popOnSelect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,19 +69,22 @@ fun CustomDayChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val bg by animateSelectionColor(isSelected, Sticker.Yellow, Sticker.Deep)
+    val fg by animateSelectionColor(isSelected, Sticker.InkText, Sticker.Dim)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .aspectRatio(1f)
+            .popOnSelect(isSelected)
             .clip(CircleShape)
-            .background(if (isSelected) Sticker.Yellow else Sticker.Deep)
+            .background(bg)
             .border(2.dp, Sticker.Ink, CircleShape)
             .selectable(selected = isSelected, role = Role.Checkbox, onClick = onClick)
     ) {
         Text(
             text = text,
             style = StickerBody,
-            color = if (isSelected) Sticker.InkText else Sticker.Dim,
+            color = fg,
             fontSize = 13.sp,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,

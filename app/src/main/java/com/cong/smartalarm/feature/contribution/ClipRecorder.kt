@@ -32,8 +32,11 @@ import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 
-/** Khung mặt ML Kit của một frame phân tích, toạ độ trong ảnh đã xoay thẳng (chưa lật gương). */
-class FaceFrame(val faces: Int, val box: Rect?, val imageWidth: Int, val imageHeight: Int)
+/**
+ * Khung mặt ML Kit của một frame phân tích, toạ độ trong ảnh đã xoay thẳng (chưa lật gương).
+ * [rotationDegrees] = góc đã xoay buffer camera để thành ảnh thẳng (để đổi ngược khi lấy nét theo mặt).
+ */
+class FaceFrame(val faces: Int, val box: Rect?, val imageWidth: Int, val imageHeight: Int, val rotationDegrees: Int = 0)
 
 /** Tóm tắt một clip vừa quay, để quyết định giữ hay bỏ. */
 class ClipStats(val durationMs: Long, val faceRatio: Float, val luxAmbient: Float?, val level: LightLevel?)
@@ -91,17 +94,20 @@ class ClipRecorder(private val context: Context, private val repository: Contrib
     private var frameCount = 0
     private var oneFaceCount = 0
     private val luxSamples = ArrayList<Float>()
+    /** Lần lấy nét / đo sáng cuối trước khi quay (FocusController.snapshot); null với clip thu qua báo thức. */
+    private var focus: JSONObject? = null
 
     /**
      * Bắt đầu quay. [presetLevel] = mức sáng của ô người dùng chọn (màn tự quay); null = suy ra từ lux đo được.
      * [currentLux] là giá trị cảm biến gần nhất (cảm biến chỉ báo khi lux đổi).
      */
     @SuppressLint("MissingPermission") // không ghi âm: không gọi withAudioEnabled()
-    fun start(kind: ClipKind, presetLevel: LightLevel?, currentLux: Float?) {
+    fun start(kind: ClipKind, presetLevel: LightLevel?, currentLux: Float?, focus: JSONObject? = null) {
         synchronized(lock) {
             if (recording != null) return
             this.kind = kind
             this.presetLevel = presetLevel
+            this.focus = focus
             startNanos = 0L
             endNanos = 0L
             frames.setLength(0)
@@ -226,7 +232,7 @@ class ClipRecorder(private val context: Context, private val repository: Contrib
 
     private fun meta(stats: ClipStats, level: LightLevel): JSONObject = JSONObject().apply {
         val samples = synchronized(lock) { luxSamples.toList() }
-        put("schema", 1)
+        put("schema", 2) // 2: thêm "focus"
         put("participant_id", repository.participantId.value)
         put("kind", kind.id)
         put("source", if (presetLevel == null) "alarm" else "capture")
@@ -242,6 +248,8 @@ class ClipRecorder(private val context: Context, private val repository: Contrib
         put("screen_brightness", runCatching {
             Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS)
         }.getOrNull() ?: JSONObject.NULL)
+        // Lấy nét + đo sáng: tự động theo mặt hay người dùng chạm (khoá trong lúc quay)
+        put("focus", synchronized(lock) { focus } ?: JSONObject.NULL)
         put("duration_ms", stats.durationMs)
         put("one_face_ratio", stats.faceRatio.toDouble())
         put("frames_csv", "toạ độ khung mặt chuẩn hoá 0..1 trên ảnh phân tích 16:9 đã xoay thẳng, chưa lật gương")

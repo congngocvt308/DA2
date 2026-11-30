@@ -2,6 +2,11 @@ package com.cong.smartalarm.feature.qr
 
 import com.cong.smartalarm.core.designsystem.component.CalmCard
 import com.cong.smartalarm.core.designsystem.component.CalmButton
+import com.cong.smartalarm.core.designsystem.component.SelectionColorMillis
+import com.cong.smartalarm.core.designsystem.component.animateSelectionColor
+import com.cong.smartalarm.core.designsystem.component.popOnSelect
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import com.cong.smartalarm.core.designsystem.theme.Calm
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -182,23 +187,24 @@ private fun TypeSelectionChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val ringWidth by animateDpAsState(if (isSelected) 2.dp else 1.dp, tween(SelectionColorMillis), label = "typeRingWidth")
+    val ring by animateSelectionColor(isSelected, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.outline)
+    val fill by animateSelectionColor(isSelected, MaterialTheme.colorScheme.primaryContainer, Calm.Surface)
+    val textColor by animateSelectionColor(isSelected, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurface)
     Surface(
         modifier = modifier
+            .popOnSelect(isSelected)
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
-            .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(12.dp)
-            ),
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Calm.Surface
+            .border(width = ringWidth, color = ring, shape = RoundedCornerShape(12.dp)),
+        color = fill
     ) {
         Text(
             text = text,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             textAlign = TextAlign.Center,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+            color = textColor
         )
     }
 }

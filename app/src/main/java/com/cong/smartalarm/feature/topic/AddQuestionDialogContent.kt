@@ -33,11 +33,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cong.smartalarm.core.designsystem.component.StickerBody
 import com.cong.smartalarm.core.designsystem.component.StickerBorder
+import com.cong.smartalarm.core.designsystem.component.SelectionMark
 import com.cong.smartalarm.core.designsystem.component.StickerButton
+import com.cong.smartalarm.core.designsystem.component.animateSelectionColor
 import com.cong.smartalarm.core.designsystem.component.StickerDisplay
 import com.cong.smartalarm.core.designsystem.theme.Sticker
 
-/** Bottom sheet thêm / sửa câu hỏi: câu hỏi, các câu trả lời (chạm vòng tròn để chọn đáp án đúng). */
+/** Bottom sheet thêm / sửa câu hỏi: câu hỏi, các câu trả lời (vòng tròn bên trái = đáp án đúng). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddQuestionDialog(
@@ -114,17 +116,8 @@ fun AddQuestionDialog(
                 )
             }
 
-            Text(
-                "Câu trả lời · chạm vòng tròn để chọn đáp án đúng",
-                style = StickerBody,
-                color = Sticker.Muted,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 18.dp)
-            )
-
             LazyColumn(
-                modifier = Modifier.padding(top = 10.dp).heightIn(max = 320.dp),
+                modifier = Modifier.padding(top = 18.dp).heightIn(max = 320.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 itemsIndexed(answers) { index, answer ->
@@ -246,7 +239,7 @@ private fun AnswerInputRow(
     onDelete: () -> Unit
 ) {
     // Đáp án đúng: vòng + viền vàng (kèm chữ gợi ý trong ô trống, không chỉ dựa vào màu)
-    val ring = if (isCorrect) Sticker.Yellow else Sticker.Faint
+    val ring by animateSelectionColor(isCorrect, Sticker.Yellow, Sticker.Faint)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -260,7 +253,7 @@ private fun AnswerInputRow(
             contentAlignment = Alignment.Center
         ) {
             Box(Modifier.size(30.dp).border(StickerBorder, ring, CircleShape), contentAlignment = Alignment.Center) {
-                if (isCorrect) Box(Modifier.size(14.dp).background(Sticker.Yellow, CircleShape))
+                SelectionMark(isCorrect) { Box(Modifier.size(14.dp).background(Sticker.Yellow, CircleShape)) }
             }
         }
 

@@ -24,8 +24,8 @@ class FaceBoxAnalyzer(private val onFrame: (FaceFrame) -> Unit) : ImageAnalysis.
         val width = if (rotated) imageProxy.height else imageProxy.width
         val height = if (rotated) imageProxy.width else imageProxy.height
         detector.process(InputImage.fromMediaImage(mediaImage, rotation))
-            .addOnSuccessListener { faces -> onFrame(FaceFrame(faces.size, faces.firstOrNull()?.boundingBox, width, height)) }
-            .addOnFailureListener { onFrame(FaceFrame(0, null, width, height)) }
+            .addOnSuccessListener { faces -> onFrame(FaceFrame(faces.size, faces.firstOrNull()?.boundingBox, width, height, rotation)) }
+            .addOnFailureListener { onFrame(FaceFrame(0, null, width, height, rotation)) }
             .addOnCompleteListener { imageProxy.close() }
     }
 }

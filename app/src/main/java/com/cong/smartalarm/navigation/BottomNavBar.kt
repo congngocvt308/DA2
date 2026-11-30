@@ -1,7 +1,7 @@
 package com.cong.smartalarm.navigation
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
@@ -31,7 +31,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import com.cong.smartalarm.core.designsystem.component.StickerBody
 import com.cong.smartalarm.core.designsystem.component.sticker
 import com.cong.smartalarm.core.designsystem.theme.Sticker
@@ -39,13 +38,16 @@ import com.cong.smartalarm.core.designsystem.theme.Sticker
 /** Chiều cao thanh điều hướng + khoảng cách tới đáy; các màn tab chừa chỗ theo số này. */
 val BottomNavReserved = 68.dp + 18.dp
 
+private val TabGap = 4.dp
+private val TabBarInset = 6.dp
+
 /** Thanh điều hướng sticker 3 tab (Báo thức / Chủ đề / Thống kê): tab đang chọn là viên vàng. */
 @Composable
-fun BottomNavBar(navController: NavHostController) {
+fun BottomNavBar(navController: NavHostController, currentRoute: String?) {
     val items = listOf("Báo thức", "Chủ đề", "Thống kê")
     val routes = listOf(Screen.ALARM_TAB, Screen.TOPIC_TAB, Screen.STATS_TAB)
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
+    // Tab hiện tại nhận từ MainScreen: tự đọc currentBackStackEntryAsState() ở đây thì khung hình đầu là null
+    // (= tab 0), nên khi thanh hiện lại sau màn con, viên vàng chạy từ "Báo thức" sang tab đúng.
     val selectedIndex = routes.indexOf(currentRoute).coerceAtLeast(0)
     val dismissOverlay = TabBarScrim.onDismiss
     val dimmed = dismissOverlay != null
@@ -57,7 +59,7 @@ fun BottomNavBar(navController: NavHostController) {
             .padding(start = 16.dp, end = 16.dp, bottom = 18.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(68.dp)
@@ -67,18 +69,29 @@ fun BottomNavBar(navController: NavHostController) {
                     // Menu nút + đang mở: thanh tối cùng màn
                     if (dimmed) drawRoundRect(Sticker.Scrim, cornerRadius = CornerRadius(26.dp.toPx()))
                 }
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // Viên vàng "giọt chất lỏng" chạy sang tab được chọn (GooeyTabIndicator.kt)
+            GooeyTabIndicator(
+                selectedIndex = selectedIndex,
+                tabCount = items.size,
+                gap = TabGap,
+                inset = TabBarInset,
+                modifier = Modifier.matchParentSize()
+            )
+        Row(Modifier.fillMaxSize().padding(TabBarInset), horizontalArrangement = Arrangement.spacedBy(TabGap)) {
             items.forEachIndexed { index, item ->
                 val isSelected = selectedIndex == index
-                val bg by animateColorAsState(if (isSelected) Sticker.Yellow else Color.Transparent, label = "tabBg")
+                // Chữ đổi màu khi viên vàng đã chạy được một đoạn (trễ 180 ms như thiết kế)
+                val textColor by animateColorAsState(
+                    if (isSelected) Sticker.InkText else Sticker.Muted,
+                    tween(250, delayMillis = 180),
+                    label = "tabText"
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(bg)
                         .selectable(selected = isSelected, role = Role.Tab) {
                             if (currentRoute != routes[index]) {
                                 navController.navigate(routes[index]) {
@@ -95,11 +108,12 @@ fun BottomNavBar(navController: NavHostController) {
                         style = StickerBody,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isSelected) Sticker.InkText else Sticker.Muted,
+                        color = textColor,
                         maxLines = 1
                     )
                 }
             }
+        }
         }
         if (dismissOverlay != null) {
             Box(

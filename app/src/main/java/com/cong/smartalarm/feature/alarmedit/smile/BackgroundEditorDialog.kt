@@ -46,6 +46,7 @@ import com.cong.smartalarm.core.designsystem.component.StickerBody
 import com.cong.smartalarm.core.designsystem.component.StickerBorder
 import com.cong.smartalarm.core.designsystem.component.StickerButton
 import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerBackButton
 import com.cong.smartalarm.core.designsystem.component.StickerIconButton
 import com.cong.smartalarm.core.designsystem.theme.Sticker
 import com.cong.smartalarm.feature.smile.FaceGuide
@@ -167,16 +168,13 @@ private fun BackgroundEditorContent(
             }
 
             // 3. NÚT BACK (Góc Top Left)
-            StickerIconButton(
+            StickerBackButton(
                 onClick = onDismiss,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
                     .padding(top = 8.dp, start = 20.dp)
-                    .semantics { contentDescription = "Quay lại" }
-            ) {
-                Text("←", style = StickerBody, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            }
+            )
 
             // 4. NÚT LƯU (Dưới cùng)
             StickerButton(

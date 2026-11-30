@@ -1,5 +1,7 @@
 package com.cong.smartalarm.feature.alarmedit
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -66,14 +68,19 @@ internal fun SoundSettingsSection(
             Text("›", style = StickerBody, color = Sticker.Muted, fontSize = 22.sp)
         }
 
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        VolumeControl(currentVolume, onVolumeChange, Modifier.padding(top = 16.dp))
+    }
+}
+
+/** Dòng "Âm lượng  x%" + 16 vạch; dùng chung cho màn chi tiết báo thức và Báo thức nhanh. */
+@Composable
+fun VolumeControl(volume: Float, onVolumeChange: (Float) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Âm lượng", style = StickerBody, color = Sticker.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("${(currentVolume * 100).roundToInt()}%", style = StickerBody, color = Sticker.Yellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text("${(volume * 100).roundToInt()}%", style = StickerBody, color = Sticker.Yellow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
-        VolumeBars(currentVolume, onVolumeChange, Modifier.padding(top = 8.dp))
+        VolumeBars(volume, onVolumeChange, Modifier.padding(top = 8.dp))
     }
 }
 
@@ -102,11 +109,13 @@ private fun VolumeBars(volume: Float, onVolumeChange: (Float) -> Unit, modifier:
         verticalAlignment = Alignment.Bottom
     ) {
         repeat(VolumeBarCount) { i ->
+            // Vạch sáng / tắt chuyển màu nhanh khi kéo, không nháy
+            val color by animateColorAsState(if (i <= lit) Sticker.Yellow else Sticker.Track, tween(120), label = "volumeBar")
             Box(
                 Modifier
                     .weight(1f)
                     .height((12 + i * 2).dp)
-                    .background(if (i <= lit) Sticker.Yellow else Sticker.Track, CircleShape)
+                    .background(color, CircleShape)
             )
         }
     }

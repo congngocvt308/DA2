@@ -2,6 +2,12 @@ package com.cong.smartalarm.feature.alarmlist
 
 import com.cong.smartalarm.core.designsystem.component.CalmSwitch
 import com.cong.smartalarm.core.designsystem.component.CalmSlider
+import com.cong.smartalarm.feature.alarmedit.VolumeControl
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 
 import com.cong.smartalarm.core.designsystem.component.CalmCard
 
@@ -194,15 +200,23 @@ fun NextAlarmHero(state: NextAlarmState, modifier: Modifier = Modifier) {
             .background(Brush.verticalGradient(0f to Color(0xFF2B2360), 0.75f to Color(0xFF6A4470), 1f to Color(0xFFA36774)))
             .border(StickerBorder, Sticker.Ink, shape)
     ) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)) {
-            when (state) {
-                is NextAlarmState.In -> {
-                    Text("Mặt trời mọc sau", style = StickerBody, color = Sticker.Lavender, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(state.text, style = StickerDisplay, fontSize = 44.sp, lineHeight = 46.sp)
+        // Đổi giữa "đang tải" / "chưa có báo thức" / giờ đổ chuông: mờ chéo, không nhảy chữ
+        AnimatedContent(
+            targetState = state,
+            contentKey = { it::class },
+            transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) },
+            label = "nextAlarm"
+        ) { current ->
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp)) {
+                when (current) {
+                    is NextAlarmState.In -> {
+                        Text("Mặt trời mọc sau", style = StickerBody, color = Sticker.Lavender, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(current.text, style = StickerDisplay, fontSize = 44.sp, lineHeight = 46.sp)
+                    }
+                    NextAlarmState.None ->
+                        Text("Chưa có báo thức nào bật", style = StickerDisplay, fontSize = 32.sp, lineHeight = 34.sp)
+                    NextAlarmState.Loading -> Unit
                 }
-                NextAlarmState.None ->
-                    Text("Chưa có báo thức nào bật", style = StickerDisplay, fontSize = 32.sp, lineHeight = 34.sp)
-                NextAlarmState.Loading -> Unit
             }
         }
         // Quầng sáng + mặt trời, nửa dưới bị cắt bởi mép thẻ
@@ -311,17 +325,8 @@ fun AlarmSoundSection(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Dòng Slider Volume
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.VolumeUp, contentDescription = "Âm lượng", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.width(12.dp))
-                CalmSlider(
-                    value = currentVolume,
-                    onValueChange = onVolumeChange,
-                    valueRange = 0f..1f,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            // Âm lượng: cùng kiểu 16 vạch như màn chi tiết báo thức
+            VolumeControl(currentVolume, onVolumeChange)
         }
     }
 }

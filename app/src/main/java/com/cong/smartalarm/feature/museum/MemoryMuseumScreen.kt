@@ -1,6 +1,7 @@
 package com.cong.smartalarm.feature.museum
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -45,10 +46,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cong.smartalarm.core.designsystem.component.StickerBody
 import com.cong.smartalarm.core.designsystem.component.StickerDisplay
+import com.cong.smartalarm.core.designsystem.component.StickerBackButton
 import com.cong.smartalarm.core.designsystem.component.StickerIconButton
 import com.cong.smartalarm.core.designsystem.component.sticker
 import com.cong.smartalarm.core.designsystem.theme.Calm
@@ -122,21 +125,22 @@ private fun MemoryMuseumContent(
                 color = Sticker.Yellow
             )
         } else {
+            // Tải xong: lưới ảnh hiện dần thay cho vòng xoay
+            val appear = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { appear.animateTo(1f, tween(220)) }
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(3),
                 state = gridState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = appear.value },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalItemSpacing = 14.dp,
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 40.dp)
             ) {
                 item(key = "top", span = StaggeredGridItemSpan.FullLine) {
-                    Column(Modifier.statusBarsPadding()) {
-                        StickerIconButton(
-                            onClick = onBackClick,
-                            modifier = Modifier.semantics { contentDescription = "Quay lại" }
-                        ) {
-                            Text("←", style = StickerBody, fontSize = 22.sp)
+                    // Khung chính (Scaffold) đã chừa thanh trạng thái: hàng 56 như thanh tiêu đề màn Chủ đề
+                    Column {
+                        Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.CenterStart) {
+                            StickerBackButton(onClick = onBackClick)
                         }
                         MuseumTitle(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 8.dp))
                     }

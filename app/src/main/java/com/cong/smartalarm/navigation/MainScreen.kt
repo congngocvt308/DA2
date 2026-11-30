@@ -141,7 +141,11 @@ fun MainScreen(initialExternalRoute: String? = null) {
             NavHost(
                 navController = navController,
                 startDestination = Screen.ALARM_TAB,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { navEnter() },
+                exitTransition = { navExit() },
+                popEnterTransition = { navPopEnter() },
+                popExitTransition = { navPopExit() }
             ) {
                 // ... (giữ nguyên các composable bên trong NavHost)
                 composable(Screen.ALARM_TAB) {
@@ -266,7 +270,7 @@ fun MainScreen(initialExternalRoute: String? = null) {
             }
 
             if (showBottomBar) {
-                BottomNavBar(navController = navController)
+                BottomNavBar(navController = navController, currentRoute = currentRoute)
             }
         }
     }

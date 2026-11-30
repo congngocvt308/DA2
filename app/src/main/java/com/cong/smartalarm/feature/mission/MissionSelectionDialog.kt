@@ -7,6 +7,20 @@ import com.cong.smartalarm.core.designsystem.component.CalmCard
 import com.cong.smartalarm.core.designsystem.component.CalmButton
 import com.cong.smartalarm.core.designsystem.theme.Calm
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import com.cong.smartalarm.core.designsystem.component.SelectionMark
+import com.cong.smartalarm.core.designsystem.component.animateSelectionColor
+import com.cong.smartalarm.core.designsystem.component.popOnSelect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -168,9 +182,15 @@ fun MissionSelectionContent(
                             onExpandClick = { onExpandClick(topic.id) },
                             onSelectTopic = { onTopicClick(topic.id, it) }
                         )
-                        if (topic.isExpanded) {
-                            topic.questions.forEach { q ->
-                                QuestionItemRow(q, onQuestionClick = { onQuestionClick(topic.id, q.id) })
+                        AnimatedVisibility(
+                            visible = topic.isExpanded,
+                            enter = expandVertically(tween(250)) + fadeIn(tween(250)),
+                            exit = shrinkVertically(tween(200)) + fadeOut(tween(150))
+                        ) {
+                            Column {
+                                topic.questions.forEach { q ->
+                                    QuestionItemRow(q, onQuestionClick = { onQuestionClick(topic.id, q.id) })
+                                }
                             }
                         }
                     }
@@ -213,22 +233,12 @@ fun TopicItemRow(
                     .clickable { onSelectTopic(!topic.isSelected) }, // Gọi sự kiện chọn tất cả
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
+                AnimatedCheckBox(
+                    checked = topic.isSelected,
                     contentDescription = if (topic.isSelected) "Bỏ chọn cả chủ đề" else "Chọn cả chủ đề",
-                    tint = if (topic.isSelected) Calm.OnPrimary else Color.Transparent,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .background(
-                            color = if (topic.isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        )
-                        .border(
-                            1.5.dp,
-                            if (topic.isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            RoundedCornerShape(8.dp)
-                        )
-                        .padding(4.dp)
+                    size = 24.dp,
+                    corner = 8.dp,
+                    inset = 4.dp
                 )
             }
 
@@ -244,12 +254,45 @@ fun TopicItemRow(
             )
         }
 
-        // Icon mũi tên lên/xuống
+        // Mũi tên xoay 180° khi mở / thu gọn
+        val arrowRotation by animateFloatAsState(if (topic.isExpanded) 180f else 0f, tween(250), label = "expandArrow")
         Icon(
-            imageVector = if (topic.isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+            imageVector = Icons.Default.KeyboardArrowDown,
             contentDescription = if (topic.isExpanded) "Thu gọn" else "Mở rộng",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.rotate(arrowRotation)
         )
+    }
+}
+
+/** Ô tích bo góc: nền / viền đổi màu mượt, dấu tích nở ra khi chọn. */
+@Composable
+private fun AnimatedCheckBox(
+    checked: Boolean,
+    contentDescription: String,
+    size: Dp,
+    corner: Dp,
+    inset: Dp
+) {
+    val fill by animateSelectionColor(checked, MaterialTheme.colorScheme.primary, Color.Transparent)
+    val ring by animateSelectionColor(checked, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.outline)
+    Box(
+        Modifier
+            .size(size)
+            .popOnSelect(checked)
+            .background(fill, RoundedCornerShape(corner))
+            .border(1.5.dp, ring, RoundedCornerShape(corner))
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center
+    ) {
+        SelectionMark(checked) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = Calm.OnPrimary,
+                modifier = Modifier.padding(inset).fillMaxSize()
+            )
+        }
     }
 }
 
@@ -267,22 +310,12 @@ fun QuestionItemRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Nút Check nhỏ cho từng câu hỏi
-        Icon(
-            imageVector = Icons.Default.Check,
+        AnimatedCheckBox(
+            checked = question.isSelected,
             contentDescription = if (question.isSelected) "Đã chọn" else "Chưa chọn",
-            tint = if (question.isSelected) Calm.OnPrimary else Color.Transparent,
-            modifier = Modifier
-                .size(20.dp)
-                .background(
-                    if (question.isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    RoundedCornerShape(6.dp)
-                )
-                .border(
-                    1.5.dp,
-                    if (question.isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    RoundedCornerShape(6.dp)
-                )
-                .padding(3.dp)
+            size = 20.dp,
+            corner = 6.dp,
+            inset = 3.dp
         )
 
         Spacer(modifier = Modifier.width(12.dp))

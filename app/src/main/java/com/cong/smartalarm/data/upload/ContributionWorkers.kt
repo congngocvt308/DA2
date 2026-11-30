@@ -77,7 +77,7 @@ class ContributionUploadWorker(context: Context, params: WorkerParameters) : Cor
                     repository.clearToken()
                     if (runAttemptCount < MaxAttempts) Result.retry() else fail("Máy chủ không nhận mã của bạn")
                 }
-                409 -> fail("Máy chủ đã đủ 18 clip của bạn")
+                409 -> fail("Máy chủ đã đủ clip của bạn")
                 in 500..599 -> if (runAttemptCount < MaxAttempts) Result.retry() else fail("Máy chủ đang lỗi, thử lại sau")
                 else -> fail("Máy chủ từ chối clip (mã ${e.code})")
             }

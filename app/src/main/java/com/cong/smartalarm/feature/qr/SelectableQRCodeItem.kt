@@ -1,6 +1,10 @@
 package com.cong.smartalarm.feature.qr
 
 import com.cong.smartalarm.core.designsystem.component.CalmCard
+import com.cong.smartalarm.core.designsystem.component.SelectionMark
+import com.cong.smartalarm.core.designsystem.component.animateSelectionColor
+import com.cong.smartalarm.core.designsystem.component.popOnSelect
+import androidx.compose.ui.graphics.Color
 import com.cong.smartalarm.core.designsystem.theme.Calm
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,25 +32,21 @@ internal fun SelectableQRCodeItem(
     canSelect: Boolean,
     onToggle: () -> Unit
 ) {
+    // Viền luôn có (trong suốt khi chưa chọn) để thẻ không nhảy kích thước, chỉ đổi màu mượt
+    val cardRing by animateSelectionColor(isSelected, MaterialTheme.colorScheme.primary, Color.Transparent)
+    val cardBg by animateSelectionColor(isSelected, Calm.Raised, Calm.Surface)
+    val boxFill by animateSelectionColor(isSelected, MaterialTheme.colorScheme.primary, if (canSelect) Calm.Surface else Calm.Muted)
+    val boxRing by animateSelectionColor(
+        isSelected,
+        MaterialTheme.colorScheme.primary,
+        if (canSelect) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant
+    )
     CalmCard(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (isSelected) {
-                    Modifier.border(
-                        2.dp,
-                        MaterialTheme.colorScheme.primary,
-                        RoundedCornerShape(12.dp)
-                    )
-                } else Modifier
-            ),
+            .border(2.dp, cardRing, RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected)
-                Calm.Raised
-            else
-                Calm.Surface
-        ),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
         onClick = onToggle
     ) {
         Row(
@@ -59,28 +59,13 @@ internal fun SelectableQRCodeItem(
             Box(
                 modifier = Modifier
                     .size(24.dp)
+                    .popOnSelect(isSelected)
                     .clip(CircleShape)
-                    .background(
-                        if (isSelected)
-                            MaterialTheme.colorScheme.primary
-                        else if (canSelect)
-                            Calm.Surface
-                        else
-                            Calm.Muted
-                    )
-                    .border(
-                        2.dp,
-                        if (isSelected)
-                            MaterialTheme.colorScheme.primary
-                        else if (canSelect)
-                            MaterialTheme.colorScheme.outline
-                        else
-                            MaterialTheme.colorScheme.outlineVariant,
-                        CircleShape
-                    ),
+                    .background(boxFill)
+                    .border(2.dp, boxRing, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                if (isSelected) {
+                SelectionMark(isSelected) {
                     Icon(
                         Icons.Default.Check,
                         contentDescription = "Đã chọn",
