@@ -161,7 +161,9 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
 
                                 imageAnalysis.setAnalyzer(
                                     Executors.newSingleThreadExecutor(),
-                                    FaceMissionAnalyzer { isQualified, leftEyeProb, rightEyeProb, smileProb, leftEye, rightEye, mouth, faceWidth, rotationZ, w, h, extraPoints ->
+                                    FaceMissionAnalyzer(
+                                        liveness = if (FaceMissionConfig.LIVENESS_ENABLED) LivenessChecker.get(ctx) else null
+                                    ) { isQualified, leftEyeProb, rightEyeProb, smileProb, leftEye, rightEye, mouth, faceWidth, rotationZ, w, h, extraPoints, isLive ->
                                         viewModel.updateFaceTracking(
                                             isQualified = isQualified,
                                             leftEyeProb = leftEyeProb,
@@ -174,7 +176,8 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
                                             headRotationZ = rotationZ, // 👈 Bổ sung truyền góc xoay vào ViewModel
                                             cWidth = w,
                                             cHeight = h,
-                                            extraPoints = extraPoints
+                                            extraPoints = extraPoints,
+                                            isLive = isLive
                                         )
                                     }
                                 )

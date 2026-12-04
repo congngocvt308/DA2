@@ -100,7 +100,9 @@ class FaceMissionViewModel(
         headRotationZ: Float,
         cWidth: Int,
         cHeight: Int,
-        extraPoints: FaceExtraPoints = FaceExtraPoints()
+        extraPoints: FaceExtraPoints = FaceExtraPoints(),
+        /** null = chưa xét; false = mô hình chưa xác nhận là mặt thật (ảnh in, màn hình...). */
+        isLive: Boolean? = null
     ) {
         if (_uiState.value.isSuccess) return
 
@@ -108,11 +110,13 @@ class FaceMissionViewModel(
         val rightEyeValid = rightEyeProb >= FaceMissionConfig.THRESHOLD_EAR
         val smileValid = smileProb >= FaceMissionConfig.THRESHOLD_SMILE
         val isBothEyesOpen = leftEyeValid && rightEyeValid
+        val notLive = isLive == false
 
         val (isWarning, msg) = when {
             !isBothEyesOpen && !smileValid -> true to "Mở mắt và cười lên nào! ☀️"
             !isBothEyesOpen -> true to "Mở mắt ra nào! 👀"
             !smileValid -> true to "Mỉm cười để bắt đầu đếm giờ 😄"
+            notLive -> true to "Đang kiểm tra khuôn mặt thật, nhìn thẳng vào camera nhé 🔍"
             else -> false to "Giữ nguyên nhé! 🎯"
         }
 
@@ -166,6 +170,7 @@ class FaceMissionViewModel(
                 !isBothEyesOpen && !smileValid -> config.comboSoundUri
                 !isBothEyesOpen -> config.eyeOpenSoundUri
                 !smileValid -> config.smileSoundUri
+                notLive -> null   // đọc thông báo bằng TTS, không phát âm "giữ tư thế"
                 else -> config.holdPoseSoundUri
             }
 

@@ -53,6 +53,11 @@ android {
         compose = true
     }
 
+    // Mô hình .tflite phải để nguyên (không nén) mới map thẳng từ assets được
+    androidResources {
+        noCompress += "tflite"
+    }
+
 }
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -101,4 +106,6 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
     implementation("io.coil-kt:coil-compose:2.6.0")
+    // Chống giả mạo khuôn mặt: chạy mô hình H5 (TFLite FP32) của đồ án trên CPU
+    implementation("com.google.ai.edge.litert:litert:1.4.0")
 }
