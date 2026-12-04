@@ -78,6 +78,8 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
     )
 
     var previewView: PreviewView? by remember { mutableStateOf(null) }
+    // Độ sáng phòng (chỉ ở chế độ đo, FaceMissionConfig.TIMING_LOG)
+    var doSang: DoSang? by remember { mutableStateOf(null) }
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
@@ -162,7 +164,8 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
                                 imageAnalysis.setAnalyzer(
                                     Executors.newSingleThreadExecutor(),
                                     FaceMissionAnalyzer(
-                                        liveness = if (FaceMissionConfig.LIVENESS_ENABLED) LivenessChecker.get(ctx) else null
+                                        liveness = if (FaceMissionConfig.LIVENESS_ENABLED) LivenessChecker.get(ctx) else null,
+                                        onDoSang = if (FaceMissionConfig.TIMING_LOG) { d -> doSang = d } else null
                                     ) { isQualified, leftEyeProb, rightEyeProb, smileProb, leftEye, rightEye, mouth, faceWidth, rotationZ, w, h, extraPoints, isLive ->
                                         viewModel.updateFaceTracking(
                                             isQualified = isQualified,
@@ -255,6 +258,17 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
                             .rotate(6f)
                             .sticker(RoundedCornerShape(14.dp), Sticker.Mint, shadow = 0.dp)
                             .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+
+                // Chế độ đo: nhãn độ sáng phòng, dán lệch ở mép trên bên trái
+                doSang?.let { d ->
+                    NhanDoSang(
+                        d,
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = 14.dp, y = (-14).dp)
+                            .rotate(-5f)
                     )
                 }
             }
@@ -384,5 +398,34 @@ private fun HoldSun(modifier: Modifier) {
         drawArc(ink, 180f, 180f, false, Offset(10f * k, 13f * k), Size(10f * k, 9f * k), style = eye)
         drawArc(ink, 180f, 180f, false, Offset(24f * k, 13f * k), Size(10f * k, 9f * k), style = eye)
         drawArc(ink, 0f, 180f, true, Offset(16f * k, 17f * k), Size(12f * k, 14f * k))
+    }
+}
+
+/**
+ * Nhãn độ sáng phòng ở chế độ đo: mức (Sáng / Tối / Rất tối) theo độ sáng vùng mặt, kèm con số
+ * để đối chiếu với báo cáo (mặt sáng ≈ 110, mô phỏng tối ≈ 41).
+ */
+@Composable
+private fun NhanDoSang(d: DoSang, modifier: Modifier) {
+    val (nen, chu) = when (d.muc) {
+        MucSang.SANG -> Sticker.Yellow to Sticker.InkText
+        MucSang.TOI -> Sticker.Lavender to Sticker.InkText
+        MucSang.RAT_TOI -> Sticker.Coral to Sticker.InkText
+        MucSang.CHUA_RO -> Sticker.Card to Sticker.Lavender
+    }
+    val so = d.mat?.let { "mặt ${it.toInt()}" } ?: "khung ${d.khung.toInt()}"
+    Column(
+        modifier
+            .sticker(RoundedCornerShape(14.dp), nen, shadow = 0.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
+        Text(
+            "${d.muc.nhan} · $so",
+            style = StickerBody, color = chu, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold
+        )
+        Text(
+            "sáng ≥ ${FaceMissionConfig.LUMA_SANG.toInt()} · mô phỏng tối ≈ 41",
+            style = StickerBody, color = chu.copy(alpha = 0.75f), fontSize = 10.sp
+        )
     }
 }

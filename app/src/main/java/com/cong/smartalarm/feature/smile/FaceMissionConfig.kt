@@ -19,7 +19,12 @@ object FaceMissionConfig {
     const val LIVENESS_WINDOW = 5       // Trung bình p_thật trên 5 khung gần nhất rồi so với τ
     const val LIVENESS_MIN_FRAMES = 3   // Cần ít nhất 3 khung mới kết luận
 
-    // Ghi thời gian từng bước mỗi khung ra logcat (tag FAS_DO) để đo độ trễ đầu cuối cho báo cáo.
-    // Tắt (false) trước khi phát hành.
+    // Ghi thời gian từng bước mỗi khung ra logcat (tag FAS_DO) để đo độ trễ đầu cuối cho báo cáo,
+    // và hiện nhãn độ sáng phòng trên khung camera. Tắt (false) trước khi phát hành.
     const val TIMING_LOG = true
+
+    // Mức sáng theo độ sáng trung bình vùng mặt (luma 0–255), cùng thang với báo cáo:
+    // mặt người thật khi sáng ≈ 110, sau phép làm tối mô phỏng ≈ 41.
+    const val LUMA_SANG = 75f      // ≥ 75: phòng sáng (75 ≈ giữa 41 và 110)
+    const val LUMA_RAT_TOI = 25f   // < 25: tối hơn cả vùng mô phỏng; 25–75: tối, cỡ mô phỏng
 }

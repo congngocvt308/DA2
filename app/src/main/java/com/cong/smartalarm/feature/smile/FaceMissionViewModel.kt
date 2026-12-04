@@ -40,7 +40,10 @@ class FaceMissionViewModel(
     private var tts: TextToSpeech = TextToSpeech(context, this)
     private var lastTtsTime = 0L
 
+    // Điểm tính theo đơn vị "khung ở 20 khung/giây" (targetScore = số giây × 20), nhưng cộng/trừ theo
+    // thời gian thật giữa hai khung: N giây là đúng N giây kể cả khi camera chậm lại trong tối.
     private var currentScore = 0f
+    private var lastFrameNs = 0L
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val soundPlayer = SoundPlayer(context)
     private var targetScore = FaceMissionConfig.TARGET_SCORE
@@ -120,8 +123,15 @@ class FaceMissionViewModel(
             else -> false to "Giữ nguyên nhé! 🎯"
         }
 
+        // Số "khung 20 fps" tương ứng thời gian từ khung trước (50 ms = 1); chặn 250 ms để một lần
+        // khựng (mất mặt, chuyển màn) không cộng/trừ dồn. Khung đầu tiên tính như 1 khung.
+        val now = System.nanoTime()
+        val donVi = if (lastFrameNs == 0L) 1f
+            else ((now - lastFrameNs) / 1e6f).coerceIn(0f, 250f) / 50f
+        lastFrameNs = now
+
         if (isQualified) {
-            currentScore += FaceMissionConfig.SCORE_INCREMENT
+            currentScore += FaceMissionConfig.SCORE_INCREMENT * donVi
             if (currentScore >= targetScore) {
                 currentScore = targetScore
                 _uiState.update { it.copy(progress = 1f, isWarning = false, isSuccess = true) }
@@ -142,7 +152,7 @@ class FaceMissionViewModel(
                 }
             }
         } else {
-            currentScore -= FaceMissionConfig.SCORE_DECREMENT
+            currentScore -= FaceMissionConfig.SCORE_DECREMENT * donVi
             if (currentScore < 0f) currentScore = 0f
 
             _uiState.update {
