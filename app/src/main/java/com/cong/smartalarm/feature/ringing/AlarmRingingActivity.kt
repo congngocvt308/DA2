@@ -83,7 +83,7 @@ class AlarmRingingActivity : ComponentActivity() {
                             else -> WakeMission.None
                         }
                         missionLabel = when (mission) {
-                            WakeMission.Smile -> "Cười ${faceConfig?.requiredHoldDurationSec ?: 3} giây"
+                            WakeMission.Smile -> "Cười ${(faceConfig?.requiredHoldDurationSec ?: 3).coerceIn(1, 5)} giây"
                             WakeMission.Quiz -> "Trả lời ${alarm?.questionCount} câu hỏi"
                             WakeMission.Qr -> "Quét mã QR"
                             WakeMission.None -> null

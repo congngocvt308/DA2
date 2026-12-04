@@ -16,8 +16,21 @@ object FaceMissionConfig {
 
     // Chống giả mạo khuôn mặt (mô hình H5 của đồ án, xem LivenessChecker)
     const val LIVENESS_ENABLED = true
-    const val LIVENESS_WINDOW = 5       // Trung bình p_thật trên 5 khung gần nhất rồi so với τ
-    const val LIVENESS_MIN_FRAMES = 3   // Cần ít nhất 3 khung mới kết luận
+    const val LIVENESS_WINDOW = 5       // Trung bình p_thật trên 5 lần chấm gần nhất rồi so với τ
+    const val LIVENESS_MIN_FRAMES = 3   // Cần ít nhất 3 lần chấm mới kết luận
+
+    // Pipeline hai luồng: luồng camera không chờ mô hình, mô hình chấm ở luồng nền.
+    // Chưa kết luận THẬT (đang kiểm tra hoặc GIẢ): chấm ngay khi luồng nền rảnh, để có kết luận
+    // trước mốc 1 s của thử thách ngắn nhất. Đã THẬT: chấm lại mỗi FAS_DUY_TRI_MS để đỡ nóng máy.
+    const val FAS_DUY_TRI_MS = 200L
+    // Khoá kép: chỉ thành công khi lần chấm gần nhất còn mới (chặn kiểu xác nhận bằng mặt thật rồi đổi ảnh)
+    const val FAS_CON_MOI_MS = 1000L
+    // Mất tư thế ngắn hơn mức này (chớp mắt, nụ cười chùng một nhịp) thì giữ nguyên điểm
+    const val AN_HAN_TU_THE_MS = 300L
+    // Mất mặt lâu hơn mức này thì xoá cửa sổ chấm (có thể là một khuôn mặt khác đưa vào sau)
+    const val MAT_MAT_XOA_MS = 500L
+    // Phòng tối: đẩy độ sáng màn hình tối đa và viền trắng quanh khung camera để chiếu sáng mặt
+    const val TANG_SANG_KHI_TOI = true
 
     // Ghi thời gian từng bước mỗi khung ra logcat (tag FAS_DO) để đo độ trễ đầu cuối cho báo cáo,
     // và hiện nhãn độ sáng phòng trên khung camera. Tắt (false) trước khi phát hành.

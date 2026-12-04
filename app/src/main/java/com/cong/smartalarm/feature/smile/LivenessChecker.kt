@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.util.Log
@@ -50,7 +51,39 @@ class LivenessChecker private constructor(context: Context) {
     @Synchronized
     fun score(upright: Bitmap, face: Rect): Float {
         val t0 = System.nanoTime()
-        val crop = cropFace(upright, face)
+        val (l, t, s) = squareOf(face)
+        return run(t0, shrink(cropSquare(upright, l, t, s)))
+    }
+
+    /**
+     * Như [score] nhưng nhận ảnh CHƯA xoay [raw] (hướng cảm biến), [face] vẫn ở toạ độ ảnh đã xoay đứng.
+     * Chỉ cắt ô vuông tương ứng trên ảnh gốc rồi xoay riêng ô đó, thay vì xoay cả khung.
+     * Xoay 90°/180°/270° chỉ hoán vị điểm ảnh, nên ô vuông thu được trùng từng điểm ảnh với cách cũ.
+     */
+    @Synchronized
+    fun scoreRaw(raw: Bitmap, rotation: Int, face: Rect): Float {
+        val t0 = System.nanoTime()
+        val (l, t, s) = squareOf(face)
+        val w = raw.width
+        val h = raw.height
+        // Góc trên trái của ô vuông [l, l+s) × [t, t+s) (ảnh đứng) trên ảnh gốc
+        val (rl, rt) = when (rotation) {
+            90 -> t to (h - l - s)
+            180 -> (w - l - s) to (h - t - s)
+            270 -> (w - t - s) to l
+            else -> l to t
+        }
+        var sq = cropSquare(raw, rl, rt, s)
+        if (rotation != 0) {
+            val m = Matrix().apply { postRotate(rotation.toFloat()) }
+            val r = Bitmap.createBitmap(sq, 0, 0, s, s, m, false)
+            if (r !== sq) sq.recycle()
+            sq = r
+        }
+        return run(t0, shrink(sq))
+    }
+
+    private fun run(t0: Long, crop: Bitmap): Float {
         crop.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
         crop.recycle()
         input.rewind()
@@ -75,17 +108,17 @@ class LivenessChecker private constructor(context: Context) {
         return 1f / (1f + exp(fake - live))
     }
 
-    /** Cắt vuông 1,2× quanh khung mặt, tràn biên tô đen (như PIL.crop), rồi thu về 128×128. */
-    private fun cropFace(src: Bitmap, face: Rect): Bitmap {
+    /** Ô vuông cạnh 1,2 × max(rộng, cao) quanh tâm khung mặt: (trái, trên, cạnh) theo điểm ảnh. */
+    private fun squareOf(face: Rect): Triple<Int, Int, Int> {
         val side = max(face.width(), face.height()) * CROP_SCALE
-        val cx = face.exactCenterX()
-        val cy = face.exactCenterY()
-        val l = (cx - side / 2f).roundToInt()
-        val t = (cy - side / 2f).roundToInt()
-        val s = side.roundToInt().coerceAtLeast(1)
+        val l = (face.exactCenterX() - side / 2f).roundToInt()
+        val t = (face.exactCenterY() - side / 2f).roundToInt()
+        return Triple(l, t, side.roundToInt().coerceAtLeast(1))
+    }
 
-        // Bước 1: ô vuông đúng độ phân giải gốc, nền đen
-        var cur = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+    /** Ô vuông [l, l+s) × [t, t+s) của [src] ở độ phân giải gốc, phần tràn ra ngoài ảnh tô đen (như PIL.crop). */
+    private fun cropSquare(src: Bitmap, l: Int, t: Int, s: Int): Bitmap {
+        val cur = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
         Canvas(cur).apply {
             drawColor(Color.BLACK)
             val srcRect = Rect(max(l, 0), max(t, 0), minOf(l + s, src.width), minOf(t + s, src.height))
@@ -94,7 +127,13 @@ class LivenessChecker private constructor(context: Context) {
                 drawBitmap(src, srcRect, dst, null)
             }
         }
-        // Bước 2: thu nhỏ dần một nửa để giảm răng cưa (gần với PIL bilinear có chống răng cưa)
+        return cur
+    }
+
+    /** Thu ô vuông về 128×128 (song tuyến). Giải phóng [square]. */
+    private fun shrink(square: Bitmap): Bitmap {
+        var cur = square
+        // Thu nhỏ dần một nửa để giảm răng cưa (gần với PIL bilinear có chống răng cưa)
         while (cur.width >= SIZE * 4) {
             val half = Bitmap.createScaledBitmap(cur, cur.width / 2, cur.height / 2, true)
             cur.recycle()

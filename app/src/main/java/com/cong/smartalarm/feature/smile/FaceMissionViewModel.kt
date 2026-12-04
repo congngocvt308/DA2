@@ -44,6 +44,7 @@ class FaceMissionViewModel(
     // thời gian thật giữa hai khung: N giây là đúng N giây kể cả khi camera chậm lại trong tối.
     private var currentScore = 0f
     private var lastFrameNs = 0L
+    private var lastPoseOkNs = 0L
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val soundPlayer = SoundPlayer(context)
     private var targetScore = FaceMissionConfig.TARGET_SCORE
@@ -57,11 +58,13 @@ class FaceMissionViewModel(
             if (alarmId != -1) {
                 val config = alarmRepository.getFaceMissionConfigByAlarmId(alarmId)
                 config?.let { c ->
-                    targetScore = (c.requiredHoldDurationSec * 20f).coerceAtLeast(20f)
+                    // 1–5 giây; báo thức cũ lưu hơn 5 giây (bản trước cho chọn tới 9) chạy như 5 giây
+                    val giay = c.requiredHoldDurationSec.coerceIn(1, 5)
+                    targetScore = giay * 20f
                     _uiState.update { it.copy(
                         isConfigLoaded = true,
                         backgroundImageUri = c.backgroundImageUri,
-                        requiredHoldDurationSec = c.requiredHoldDurationSec,
+                        requiredHoldDurationSec = giay,
                         eyeOpenSoundUri = c.eyeOpenSoundUri,
                         smileSoundUri = c.smileSoundUri,
                         comboSoundUri = c.comboSoundUri,
@@ -91,8 +94,17 @@ class FaceMissionViewModel(
         }
     }
 
+    /**
+     * Một khung từ luồng A.
+     *
+     * - Đang kiểm tra (chưa đủ lần chấm): vẫn cộng điểm như bình thường, để thanh tiến độ không đứng.
+     * - GIẢ: điểm về 0.
+     * - Mất tư thế dưới [FaceMissionConfig.AN_HAN_TU_THE_MS] (chớp mắt): giữ nguyên điểm; lâu hơn thì trừ.
+     * - Khoá kép: chỉ thành công khi đủ điểm VÀ THẬT VÀ lần chấm gần nhất còn mới
+     *   ([FaceMissionConfig.FAS_CON_MOI_MS]). Đủ điểm mà chưa xác nhận thì giữ ở sát 100%.
+     */
     fun updateFaceTracking(
-        isQualified: Boolean,
+        poseOk: Boolean,
         leftEyeProb: Float,
         rightEyeProb: Float,
         smileProb: Float,
@@ -104,8 +116,8 @@ class FaceMissionViewModel(
         cWidth: Int,
         cHeight: Int,
         extraPoints: FaceExtraPoints = FaceExtraPoints(),
-        /** null = chưa xét; false = mô hình chưa xác nhận là mặt thật (ảnh in, màn hình...). */
-        isLive: Boolean? = null
+        /** null = không xét chống giả mạo (tắt hoặc không nạp được mô hình). */
+        fas: FasStatus? = null
     ) {
         if (_uiState.value.isSuccess) return
 
@@ -113,15 +125,6 @@ class FaceMissionViewModel(
         val rightEyeValid = rightEyeProb >= FaceMissionConfig.THRESHOLD_EAR
         val smileValid = smileProb >= FaceMissionConfig.THRESHOLD_SMILE
         val isBothEyesOpen = leftEyeValid && rightEyeValid
-        val notLive = isLive == false
-
-        val (isWarning, msg) = when {
-            !isBothEyesOpen && !smileValid -> true to "Mở mắt và cười lên nào! ☀️"
-            !isBothEyesOpen -> true to "Mở mắt ra nào! 👀"
-            !smileValid -> true to "Mỉm cười để bắt đầu đếm giờ 😄"
-            notLive -> true to "Đang kiểm tra khuôn mặt thật, nhìn thẳng vào camera nhé 🔍"
-            else -> false to "Giữ nguyên nhé! 🎯"
-        }
 
         // Số "khung 20 fps" tương ứng thời gian từ khung trước (50 ms = 1); chặn 250 ms để một lần
         // khựng (mất mặt, chuyển màn) không cộng/trừ dồn. Khung đầu tiên tính như 1 khung.
@@ -130,57 +133,67 @@ class FaceMissionViewModel(
             else ((now - lastFrameNs) / 1e6f).coerceIn(0f, 250f) / 50f
         lastFrameNs = now
 
-        if (isQualified) {
-            currentScore += FaceMissionConfig.SCORE_INCREMENT * donVi
-            if (currentScore >= targetScore) {
-                currentScore = targetScore
-                _uiState.update { it.copy(progress = 1f, isWarning = false, isSuccess = true) }
-            } else {
-                _uiState.update {
-                    it.copy(
-                        progress = currentScore / targetScore,
-                        isWarning = false,
-                        warningMessage = msg,
-                        leftEyePoint = leftEye, rightEyePoint = rightEye, mouthPoint = mouth,
-                        extraPoints = extraPoints,
-                        isLeftEyeOpen = leftEyeValid,   // Độc lập mắt trái
-                        isRightEyeOpen = rightEyeValid,
-                        isSmileValid = smileValid,
-                        headRotationZ = headRotationZ,
-                        cameraWidth = cWidth, cameraHeight = cHeight
-                    )
-                }
-            }
-        } else {
-            currentScore -= FaceMissionConfig.SCORE_DECREMENT * donVi
-            if (currentScore < 0f) currentScore = 0f
+        if (poseOk) lastPoseOkNs = now
+        val anHan = !poseOk && lastPoseOkNs != 0L &&
+                now - lastPoseOkNs < FaceMissionConfig.AN_HAN_TU_THE_MS * 1_000_000L
+        val gia = fas?.state == FasState.GIA
+        val daXacNhan = fas == null ||
+                (fas.state == FasState.THAT && fas.tuoiMs <= FaceMissionConfig.FAS_CON_MOI_MS)
 
-            _uiState.update {
-                it.copy(
-                    progress = currentScore / targetScore,
-                    isWarning = isWarning,
-                    warningMessage = msg,
-                    leftEyePoint = leftEye, rightEyePoint = rightEye, mouthPoint = mouth,
-                    extraPoints = extraPoints,
-                    isLeftEyeOpen = leftEyeValid,   // Độc lập mắt trái
-                    isRightEyeOpen = rightEyeValid, // Độc lập mắt phải
-                    isSmileValid = smileValid,
-                    faceWidthPx = if (faceWidthPx > 0f) faceWidthPx else it.faceWidthPx,
-                    headRotationZ = headRotationZ,
-                    cameraWidth = cWidth, cameraHeight = cHeight
-                )
+        when {
+            gia -> currentScore = 0f
+            poseOk -> currentScore += FaceMissionConfig.SCORE_INCREMENT * donVi
+            anHan -> Unit
+            else -> currentScore = (currentScore - FaceMissionConfig.SCORE_DECREMENT * donVi).coerceAtLeast(0f)
+        }
+        var choXacNhan = false
+        if (currentScore >= targetScore) {
+            currentScore = targetScore
+            if (daXacNhan) {
+                _uiState.update { it.copy(progress = 1f, isWarning = false, isSuccess = true) }
+                return
             }
+            choXacNhan = true
+        }
+
+        val (isWarning, msg) = when {
+            anHan -> false to "Giữ nguyên nhé! 🎯"
+            !isBothEyesOpen && !smileValid -> true to "Mở mắt và cười lên nào! ☀️"
+            !isBothEyesOpen -> true to "Mở mắt ra nào! 👀"
+            !smileValid -> true to "Mỉm cười để bắt đầu đếm giờ 😄"
+            gia -> true to "Chưa nhận ra khuôn mặt thật, nhìn thẳng vào camera và bật đèn nhé 🔍"
+            choXacNhan -> false to "Đang xác nhận khuôn mặt, giữ nguyên nhé 🔍"
+            else -> false to "Giữ nguyên nhé! 🎯"
+        }
+        // Giữ dưới 100% khi đang chờ xác nhận, để không hiện "Đã xác nhận!" quá sớm
+        val progress = if (choXacNhan) 0.99f else currentScore / targetScore
+
+        _uiState.update {
+            it.copy(
+                progress = progress,
+                fasGia = gia,
+                isWarning = isWarning,
+                warningMessage = msg,
+                leftEyePoint = leftEye, rightEyePoint = rightEye, mouthPoint = mouth,
+                extraPoints = extraPoints,
+                isLeftEyeOpen = leftEyeValid,   // Độc lập mắt trái
+                isRightEyeOpen = rightEyeValid, // Độc lập mắt phải
+                isSmileValid = smileValid,
+                faceWidthPx = if (faceWidthPx > 0f) faceWidthPx else it.faceWidthPx,
+                headRotationZ = headRotationZ,
+                cameraWidth = cWidth, cameraHeight = cHeight
+            )
         }
         val currentTime = System.currentTimeMillis()
-        if (currentTime - lastTtsTime > 2500L) {
+        if (!anHan && currentTime - lastTtsTime > 2500L) {
             lastTtsTime = currentTime
-            
+
             val config = _uiState.value
             val customSoundUri = when {
                 !isBothEyesOpen && !smileValid -> config.comboSoundUri
                 !isBothEyesOpen -> config.eyeOpenSoundUri
                 !smileValid -> config.smileSoundUri
-                notLive -> null   // đọc thông báo bằng TTS, không phát âm "giữ tư thế"
+                gia || choXacNhan -> null   // đọc thông báo bằng TTS, không phát âm "giữ tư thế"
                 else -> config.holdPoseSoundUri
             }
 

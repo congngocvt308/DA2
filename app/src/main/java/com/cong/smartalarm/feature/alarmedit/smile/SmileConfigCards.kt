@@ -24,7 +24,7 @@ import com.cong.smartalarm.core.designsystem.component.CalmCard
 import com.cong.smartalarm.core.designsystem.component.CalmSlider
 import com.cong.smartalarm.core.designsystem.theme.Calm
 
-/** Thẻ chỉnh thời gian giữ nụ cười (1–9 giây). */
+/** Thẻ chỉnh thời gian giữ nụ cười (1–5 giây, bước 1 giây). */
 @Composable
 internal fun SmileDurationCard(
     smileDuration: Float,
@@ -44,13 +44,13 @@ internal fun SmileDurationCard(
             CalmSlider(
                 value = smileDuration,
                 onValueChange = onDurationChange,
-                valueRange = 1f..9f,
-                steps = 12,
+                valueRange = 1f..5f,
+                steps = 3,   // 3 nấc ở giữa → chọn được 1, 2, 3, 4, 5 giây
                 modifier = Modifier.padding(top = 12.dp)
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("1s", style = MaterialTheme.typography.bodySmall)
-                Text("9s", style = MaterialTheme.typography.bodySmall)
+                Text("5s", style = MaterialTheme.typography.bodySmall)
             }
         }
     }

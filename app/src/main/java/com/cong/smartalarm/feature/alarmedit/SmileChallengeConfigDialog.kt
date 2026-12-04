@@ -55,7 +55,10 @@ fun SmileChallengeConfigDialog(
     val context = LocalContext.current
     val defaultBgUri = remember { Uri.parse("android.resource://${context.packageName}/drawable/background") }
 
-    var smileDuration by remember { mutableStateOf(initialConfig?.requiredHoldDurationSec?.toFloat() ?: 5f) }
+    // Thời gian cười 1–5 giây; báo thức cũ đã lưu hơn 5 giây thì đưa về 5
+    var smileDuration by remember {
+        mutableStateOf((initialConfig?.requiredHoldDurationSec ?: 5).coerceIn(1, 5).toFloat())
+    }
     var isSoundDropdownExpanded by remember { mutableStateOf(false) }
     var soundMode by remember {
         mutableStateOf(

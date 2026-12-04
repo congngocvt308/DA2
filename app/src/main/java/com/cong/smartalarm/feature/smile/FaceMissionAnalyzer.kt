@@ -1,7 +1,6 @@
 package com.cong.smartalarm.feature.smile
 
 import android.graphics.Bitmap
-import android.graphics.Matrix
 import android.graphics.PointF
 import android.graphics.Rect
 import android.os.Handler
@@ -16,13 +15,10 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.face.FaceLandmark
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Luồng mỗi khung hình (chạy tuần tự trên luồng phân tích của CameraX):
- *   ML Kit (mặt, mắt, nụ cười) → nếu đã mở mắt + cười: cắt mặt → H5 TFLite → p_thật
- *   → trung bình [FaceMissionConfig.LIVENESS_WINDOW] khung gần nhất so với τ → isLive.
- * Kết quả được đẩy về luồng chính qua [onFaceTracked], giữ nguyên hợp đồng cũ.
- */
 /** Mức sáng phòng, xếp theo độ sáng vùng mặt (xem FaceMissionConfig.LUMA_*). */
 enum class MucSang(val nhan: String) { SANG("Phòng sáng"), TOI("Phòng tối"), RAT_TOI("Rất tối"), CHUA_RO("Chưa thấy mặt") }
 
@@ -36,15 +32,41 @@ fun xepMucSang(mat: Float?): MucSang = when {
     else -> MucSang.RAT_TOI
 }
 
+/** Kết luận chống giả mạo hiện tại. */
+enum class FasState { DANG_KIEM_TRA, THAT, GIA }
+
+/**
+ * Trạng thái chống giả mạo gửi kèm mỗi khung. [tuoiMs] = thời gian từ lần chấm gần nhất
+ * (Long.MAX_VALUE nếu chưa chấm lần nào), dùng cho khoá kép.
+ */
+data class FasStatus(val state: FasState, val tuoiMs: Long, val soLanCham: Int)
+
+/**
+ * Pipeline hai luồng.
+ *
+ * LUỒNG A (luồng phân tích của CameraX, mỗi khung, không bao giờ chờ mô hình):
+ *   ML Kit (mặt, mắt, nụ cười, trackingId) → tư thế đạt? → nếu luồng B rảnh và đến lượt chấm thì
+ *   chuyển khung sang Bitmap rồi giao cho B → đọc trạng thái FAS mới nhất → đẩy về giao diện.
+ *
+ * LUỒNG B (một luồng nền, tối đa một việc; đang bận thì bỏ yêu cầu mới):
+ *   cắt ô vuông vùng mặt trên ảnh gốc → xoay riêng ô đó → 128×128 → RIC-MobileFaceNet → p_thật
+ *   → cửa sổ [FaceMissionConfig.LIVENESS_WINDOW] lần chấm gần nhất.
+ *
+ * Trạng thái: < LIVENESS_MIN_FRAMES lần chấm = ĐANG KIỂM TRA; trung bình ≥ τ = THẬT; còn lại = GIẢ.
+ * Chưa THẬT thì chấm ngay khi B rảnh; đã THẬT thì chấm lại mỗi [FaceMissionConfig.FAS_DUY_TRI_MS].
+ * Cửa sổ chỉ bị xoá khi mất mặt quá [FaceMissionConfig.MAT_MAT_XOA_MS] hoặc ML Kit đổi trackingId,
+ * không xoá khi chỉ mất tư thế (chớp mắt).
+ */
 class FaceMissionAnalyzer(
     /** Bộ chống giả mạo; null = tắt (hoặc không nạp được mô hình), thử thách chạy như cũ. */
     private val liveness: LivenessChecker? = null,
-    /** Độ sáng mỗi khung (đã làm mượt), chỉ gọi khi FaceMissionConfig.TIMING_LOG. */
+    /** Độ sáng vùng mặt: mỗi khung khi TIMING_LOG, còn lại chỉ khi mức sáng đổi. */
     private val onDoSang: ((DoSang) -> Unit)? = null,
     /** Khung mặt từng frame cho clip đóng góp dữ liệu (null = không thu). */
     private val onFrame: ((FaceFrame) -> Unit)? = null,
     private val onFaceTracked: (
-        isQualified: Boolean,
+        /** Có mặt, mắt mở và đang cười (chưa xét chống giả mạo). */
+        poseOk: Boolean,
         leftEyeProb: Float,
         rightEyeProb: Float,
         smileProb: Float,
@@ -56,8 +78,8 @@ class FaceMissionAnalyzer(
         imageWidth: Int,
         imageHeight: Int,
         extraPoints: FaceExtraPoints,
-        /** null = chưa xét (chưa cười/mở mắt hoặc chống giả mạo tắt); true/false = kết luận mặt thật. */
-        isLive: Boolean?
+        /** null = không xét (chống giả mạo tắt / không nạp được mô hình). */
+        fas: FasStatus?
     ) -> Unit
 ) : ImageAnalysis.Analyzer {
 
@@ -65,23 +87,33 @@ class FaceMissionAnalyzer(
         .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
         .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
         .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+        .enableTracking()
         .build()
 
     private val detector = FaceDetection.getClient(options)
     private val main = Handler(Looper.getMainLooper())
-    private val recentScores = ArrayDeque<Float>()
+
+    // ---- Luồng B và dữ liệu dùng chung (khoá bằng [lock]) ----
+    private val fasExecutor: ExecutorService? = liveness?.let { Executors.newSingleThreadExecutor() }
+    private val fasBusy = AtomicBoolean(false)
+    private val lock = Any()
+    private val window = ArrayDeque<Float>()
+    private var generation = 0            // tăng khi xoá cửa sổ; kết quả của thế hệ cũ bị bỏ
+    private var lastScoreNs = 0L
+    private var ketQuaMoi: KetQuaCham? = null   // lần chấm vừa xong, chưa ghi log
+
+    private class KetQuaCham(val p: Float, val bitmapNs: Long, val prepNs: Long, val inferNs: Long, val luma: Float)
+
+    // ---- Chỉ luồng A dùng ----
+    private var lastSubmitNs = 0L
+    private var lastFaceSeenNs = 0L
+    private var lastTrackingId: Int? = null
+    private var mucDaGui: MucSang? = null
+    private var matMuot = Float.NaN     // độ sáng vùng mặt, trung bình trượt mũ để nhãn không nhấp nháy
 
     // ---- Đo độ trễ đầu cuối (chỉ khi FaceMissionConfig.TIMING_LOG) ----
     private var frameIdx = 0L
     private var firstFrameNs = 0L
-    private var hasFace = false
-    private var poseOkFrame = false
-    private var ranFas = false
-    private var bitmapNs = 0L
-    private var lastScore = Float.NaN
-    private var lastLive: Boolean? = null
-    private var lastBox: Rect? = null
-    private var matMuot = Float.NaN     // độ sáng vùng mặt, trung bình trượt mũ để nhãn không nhấp nháy
 
     @ExperimentalGetImage
     override fun analyze(imageProxy: ImageProxy) {
@@ -93,8 +125,10 @@ class FaceMissionAnalyzer(
 
         val tStart = System.nanoTime()
         var mlkitNs = 0L
-        hasFace = false; poseOkFrame = false; ranFas = false
-        bitmapNs = 0L; lastScore = Float.NaN; lastLive = null; lastBox = null
+        var hasFace = false
+        var poseOk = false
+        var box: Rect? = null
+        var fas: FasStatus? = null
 
         val rotation = imageProxy.imageInfo.rotationDegrees
         // Camera trước xoay 90/270 độ: kích thước khung ảnh đẩy sang UI phải hoán đổi ngang/dọc
@@ -112,13 +146,24 @@ class FaceMissionAnalyzer(
             mlkitNs = System.nanoTime() - tDet
             val face = faces?.firstOrNull()
             hasFace = face != null
-            lastBox = face?.boundingBox
+            box = face?.boundingBox
             onFrame?.let { cb -> main.post { cb(FaceFrame(faces?.size ?: 0, face?.boundingBox, finalWidth, finalHeight)) } }
 
+            val now = System.nanoTime()
             if (face == null) {
-                recentScores.clear()
-                post(false, 0f, 0f, 0f, null, null, null, 0f, 0f, finalWidth, finalHeight, FaceExtraPoints(), null)
+                if (lastFaceSeenNs != 0L && now - lastFaceSeenNs > FaceMissionConfig.MAT_MAT_XOA_MS * 1_000_000L) {
+                    xoaCuaSo()
+                    lastFaceSeenNs = 0L
+                }
+                fas = trangThai(now)
+                post(false, 0f, 0f, 0f, null, null, null, 0f, 0f, finalWidth, finalHeight, FaceExtraPoints(), fas)
                 return
+            }
+            lastFaceSeenNs = now
+            // trackingId đổi = ML Kit coi là một khuôn mặt khác: chấm lại từ đầu (chỉ xoá cửa sổ, không đụng điểm)
+            face.trackingId?.let { id ->
+                if (lastTrackingId != null && id != lastTrackingId) xoaCuaSo()
+                lastTrackingId = id
             }
 
             val leftEye = face.leftEyeOpenProbability ?: 0f
@@ -133,41 +178,129 @@ class FaceMissionAnalyzer(
                 mouthRight = face.getLandmark(FaceLandmark.MOUTH_RIGHT)?.position
             )
 
-            val poseOk = avgEar >= FaceMissionConfig.THRESHOLD_EAR &&
+            poseOk = avgEar >= FaceMissionConfig.THRESHOLD_EAR &&
                     smileProb >= FaceMissionConfig.THRESHOLD_SMILE
 
-            // Chỉ chấm chống giả mạo khi đã cười + mở mắt: tiết kiệm pin và đó là lúc duy nhất cần chặn.
-            // Mất tư thế thì xoá cửa sổ, để không mang điểm "thật" cũ sang một khuôn mặt khác đưa vào sau.
-            poseOkFrame = poseOk
-            if (!poseOk) recentScores.clear()
-            val isLive: Boolean? = if (poseOk && liveness != null) checkLive(imageProxy, rotation, face.boundingBox) else null
-            lastLive = isLive
-            val isQualified = poseOk && isLive != false
+            // Chỉ chấm khi đã cười + mở mắt: tiết kiệm pin và đó là lúc duy nhất cần chặn.
+            if (poseOk) guiCham(imageProxy, rotation, face.boundingBox, now)
+            fas = trangThai(now)
 
             post(
-                isQualified, leftEye, rightEye, smileProb,
+                poseOk, leftEye, rightEye, smileProb,
                 face.getLandmark(FaceLandmark.LEFT_EYE)?.position,
                 face.getLandmark(FaceLandmark.RIGHT_EYE)?.position,
                 face.getLandmark(FaceLandmark.MOUTH_BOTTOM)?.position,
                 face.boundingBox.width().toFloat(), face.headEulerAngleZ,
-                finalWidth, finalHeight, extraPoints, isLive
+                finalWidth, finalHeight, extraPoints, fas
             )
         } finally {
+            val totalNs = System.nanoTime() - tStart
+            // Đo độ sáng sau khi đã chốt tong_ms, nên không tính vào độ trễ
+            val lumaMat = box?.let { boxLuma(imageProxy, rotation, it) }
+            matMuot = when {
+                lumaMat == null || lumaMat.isNaN() -> Float.NaN
+                matMuot.isNaN() -> lumaMat
+                else -> 0.8f * matMuot + 0.2f * lumaMat
+            }
+            val mat = if (matMuot.isNaN()) null else matMuot
             if (FaceMissionConfig.TIMING_LOG) {
-                val totalNs = System.nanoTime() - tStart
-                // Đo độ sáng sau khi đã chốt tong_ms, nên không tính vào độ trễ
                 val lumaKhung = frameLuma(imageProxy)
-                val lumaMat = lastBox?.let { boxLuma(imageProxy, rotation, it) }
-                matMuot = when {
-                    lumaMat == null || lumaMat.isNaN() -> Float.NaN
-                    matMuot.isNaN() -> lumaMat
-                    else -> 0.8f * matMuot + 0.2f * lumaMat
+                logTiming(tStart, finalWidth, finalHeight, hasFace, poseOk, mlkitNs, totalNs,
+                    fas, lumaKhung, lumaMat, xepMucSang(lumaMat))
+                onDoSang?.let { cb -> val d = DoSang(lumaKhung, mat, xepMucSang(mat)); main.post { cb(d) } }
+            } else if (onDoSang != null) {
+                val muc = xepMucSang(mat)
+                if (muc != mucDaGui) {
+                    mucDaGui = muc
+                    val d = DoSang(Float.NaN, mat, muc)
+                    main.post { onDoSang.invoke(d) }
                 }
-                val doSang = DoSang(lumaKhung, if (matMuot.isNaN()) null else matMuot, xepMucSang(lumaMat))
-                logTiming(tStart, finalWidth, finalHeight, mlkitNs, totalNs, lumaKhung, lumaMat, doSang.muc)
-                onDoSang?.let { cb -> main.post { cb(doSang.copy(muc = xepMucSang(doSang.mat))) } }
             }
             imageProxy.close()
+        }
+    }
+
+    /** Giao khung hiện tại cho luồng B nếu B rảnh và đến lượt chấm. Chạy trên luồng A. */
+    private fun guiCham(imageProxy: ImageProxy, rotation: Int, faceBox: Rect, now: Long) {
+        val checker = liveness ?: return
+        val executor = fasExecutor ?: return
+        val (gen, daThat) = synchronized(lock) { generation to (thaiLocked() == FasState.THAT) }
+        // Chưa THẬT: chấm liên tục để có kết luận sớm. Đã THẬT: chấm lại định kỳ.
+        val khoang = if (daThat) FaceMissionConfig.FAS_DUY_TRI_MS * 1_000_000L else 0L
+        if (now - lastSubmitNs < khoang) return
+        if (!fasBusy.compareAndSet(false, true)) return
+
+        // CameraX đóng imageProxy ngay sau khung này, nên phải chép ra Bitmap trên luồng A.
+        val tb = System.nanoTime()
+        val raw: Bitmap = try {
+            imageProxy.toBitmap()
+        } catch (e: Exception) {
+            Log.w(TAG, "Không chuyển được khung sang Bitmap", e)
+            fasBusy.set(false)
+            return
+        }
+        val bitmapNs = System.nanoTime() - tb
+        lastSubmitNs = now
+        val b = Rect(faceBox)
+        try {
+            executor.execute { chamTrenLuongB(checker, raw, rotation, b, gen, bitmapNs) }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            // Đã rời màn thử thách (close() đã dừng luồng B)
+            raw.recycle()
+            fasBusy.set(false)
+        }
+    }
+
+    /** Chạy trên luồng B. */
+    private fun chamTrenLuongB(checker: LivenessChecker, raw: Bitmap, rotation: Int, b: Rect, gen: Int, bitmapNs: Long) {
+        try {
+            val p = checker.scoreRaw(raw, rotation, b)
+            // Đọc thời gian ngay sau scoreRaw, khi checker vẫn chỉ có luồng B gọi
+            val kq = KetQuaCham(p, bitmapNs, checker.lastPrepNs, checker.lastInferNs, checker.lastFaceLuma)
+            synchronized(lock) {
+                if (gen == generation) {
+                    window.addLast(p)
+                    while (window.size > FaceMissionConfig.LIVENESS_WINDOW) window.removeFirst()
+                    lastScoreNs = System.nanoTime()
+                    ketQuaMoi = kq
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Lỗi chấm chống giả mạo, bỏ qua lần này", e)
+        } finally {
+            raw.recycle()
+            fasBusy.set(false)
+        }
+    }
+
+    /** Gọi khi rời màn thử thách: dừng luồng B và giải phóng ML Kit. */
+    fun close() {
+        fasExecutor?.shutdownNow()
+        detector.close()
+    }
+
+    private fun xoaCuaSo() {
+        synchronized(lock) {
+            window.clear()
+            generation++
+            lastScoreNs = 0L
+            ketQuaMoi = null
+        }
+        lastTrackingId = null
+    }
+
+    /** Gọi khi đã giữ [lock]. */
+    private fun thaiLocked(): FasState = when {
+        window.size < FaceMissionConfig.LIVENESS_MIN_FRAMES -> FasState.DANG_KIEM_TRA
+        window.average() >= LivenessChecker.THRESHOLD -> FasState.THAT
+        else -> FasState.GIA
+    }
+
+    private fun trangThai(now: Long): FasStatus? {
+        if (liveness == null) return null
+        return synchronized(lock) {
+            val tuoi = if (lastScoreNs == 0L) Long.MAX_VALUE else ((now - lastScoreNs) / 1_000_000L).coerceAtLeast(0L)
+            FasStatus(thaiLocked(), tuoi, window.size)
         }
     }
 
@@ -214,16 +347,16 @@ class FaceMissionAnalyzer(
     }
 
     /**
-     * Một dòng CSV mỗi khung, tag FAS_DO. Cột:
-     * i, t_ms (từ khung đầu), rong, cao, co_mat, tu_the_ok, chay_fas,
-     * mlkit_ms, bitmap_ms (toBitmap + xoay), cat_ms (cắt + chuẩn hoá), mo_hinh_ms, tong_ms,
-     * p_live, tb_cua_so, n_cua_so, ket_luan (1/0/-), luma_khung (0–255), luma_mat (ảnh 128×128 vào mô hình),
-     * luma_hop_mat (khung mặt ML Kit, mọi khung có mặt), muc_sang (SANG/TOI/RAT_TOI/CHUA_RO)
-     * Đo luma sau khi đã chốt tong_ms nên không tính vào độ trễ.
+     * Một dòng CSV mỗi khung của luồng A, tag FAS_DO. Cột:
+     * i, t_ms (từ khung đầu), rong, cao, co_mat, tu_the_ok, chay_fas (= khung này nhận một lần chấm mới của B),
+     * mlkit_ms, bitmap_ms (toBitmap của lần chấm đó, trên luồng A), cat_ms (cắt + xoay ô + chuẩn hoá, luồng B),
+     * mo_hinh_ms (luồng B), tong_ms (thời gian luồng A xử lý khung này),
+     * p_live, tb_cua_so, n_cua_so, ket_luan (1 = THẬT, 0 = GIẢ, - = đang kiểm tra / không xét),
+     * luma_khung (0–255), luma_mat (ảnh 128×128 vào mô hình), luma_hop_mat (khung mặt ML Kit), muc_sang.
      */
     private fun logTiming(
-        tStart: Long, w: Int, h: Int, mlkitNs: Long, totalNs: Long,
-        lumaKhung: Float, lumaHopMat: Float?, muc: MucSang
+        tStart: Long, w: Int, h: Int, hasFace: Boolean, poseOk: Boolean, mlkitNs: Long, totalNs: Long,
+        fas: FasStatus?, lumaKhung: Float, lumaHopMat: Float?, muc: MucSang
     ) {
         if (frameIdx == 0L) {
             firstFrameNs = tStart
@@ -231,22 +364,23 @@ class FaceMissionAnalyzer(
                     "mo_hinh_ms,tong_ms,p_live,tb_cua_so,n_cua_so,ket_luan,luma_khung,luma_mat,luma_hop_mat,muc_sang," +
                     "tau=${LivenessChecker.THRESHOLD},luong=${LivenessChecker.NUM_THREADS}")
         }
+        val (kq, mean, n) = synchronized(lock) {
+            val k = ketQuaMoi
+            ketQuaMoi = null
+            Triple(k, if (window.isNotEmpty()) window.average() else Double.NaN, window.size)
+        }
         val ms = { ns: Long -> "%.3f".format(java.util.Locale.US, ns / 1e6) }
-        val checker = liveness
-        val prep = if (ranFas && checker != null) checker.lastPrepNs else 0L
-        val infer = if (ranFas && checker != null) checker.lastInferNs else 0L
-        val faceLuma = if (ranFas && checker != null) "%.1f".format(java.util.Locale.US, checker.lastFaceLuma) else ""
-        val mean = if (recentScores.isNotEmpty()) "%.5f".format(java.util.Locale.US, recentScores.average()) else ""
-        val p = if (ranFas && !lastScore.isNaN()) "%.5f".format(java.util.Locale.US, lastScore) else ""
-        val live = when (lastLive) { true -> "1"; false -> "0"; null -> "-" }
+        val f = { x: Double -> "%.5f".format(java.util.Locale.US, x) }
+        val live = when (fas?.state) { FasState.THAT -> "1"; FasState.GIA -> "0"; else -> "-" }
         Log.i(
             TIMING_TAG,
             listOf(
                 frameIdx, ms(tStart - firstFrameNs), w, h,
-                if (hasFace) 1 else 0, if (poseOkFrame) 1 else 0, if (ranFas) 1 else 0,
-                ms(mlkitNs), ms(if (ranFas) bitmapNs else 0L), ms(prep), ms(infer), ms(totalNs),
-                p, mean, recentScores.size, live,
-                "%.1f".format(java.util.Locale.US, lumaKhung), faceLuma,
+                if (hasFace) 1 else 0, if (poseOk) 1 else 0, if (kq != null) 1 else 0,
+                ms(mlkitNs), ms(kq?.bitmapNs ?: 0L), ms(kq?.prepNs ?: 0L), ms(kq?.inferNs ?: 0L), ms(totalNs),
+                kq?.let { f(it.p.toDouble()) } ?: "", if (mean.isNaN()) "" else f(mean), n, live,
+                "%.1f".format(java.util.Locale.US, lumaKhung),
+                kq?.let { "%.1f".format(java.util.Locale.US, it.luma) } ?: "",
                 lumaHopMat?.takeUnless { it.isNaN() }?.let { "%.1f".format(java.util.Locale.US, it) } ?: "",
                 muc.name
             ).joinToString(",")
@@ -279,41 +413,12 @@ class FaceMissionAnalyzer(
         }
     }
 
-    /**
-     * Trả về true/false khi đã đủ khung để kết luận; trước đó (vài khung đầu) trả false
-     * để không cộng điểm cho tới khi mô hình xác nhận.
-     */
-    private fun checkLive(imageProxy: ImageProxy, rotation: Int, box: Rect): Boolean {
-        val checker = liveness ?: return true
-        val score = try {
-            val tb = System.nanoTime()
-            val upright = imageProxy.toBitmap().rotated(rotation)
-            bitmapNs = System.nanoTime() - tb
-            checker.score(upright, box).also { upright.recycle(); ranFas = true; lastScore = it }
-        } catch (e: Exception) {
-            Log.w(TAG, "Lỗi chấm chống giả mạo, bỏ qua khung này", e)
-            return recentScores.isNotEmpty() && recentScores.average() >= LivenessChecker.THRESHOLD
-        }
-        recentScores.addLast(score)
-        while (recentScores.size > FaceMissionConfig.LIVENESS_WINDOW) recentScores.removeFirst()
-        val mean = recentScores.average()
-        Log.d(TAG, "p_that=%.4f tb%d=%.4f tau=%.4f".format(score, recentScores.size, mean, LivenessChecker.THRESHOLD))
-        if (recentScores.size < FaceMissionConfig.LIVENESS_MIN_FRAMES) return false
-        return mean >= LivenessChecker.THRESHOLD
-    }
-
-    private fun Bitmap.rotated(degrees: Int): Bitmap {
-        if (degrees == 0) return this
-        val m = Matrix().apply { postRotate(degrees.toFloat()) }
-        return Bitmap.createBitmap(this, 0, 0, width, height, m, true).also { if (it !== this) recycle() }
-    }
-
     private fun post(
-        isQualified: Boolean, l: Float, r: Float, s: Float,
+        poseOk: Boolean, l: Float, r: Float, s: Float,
         le: PointF?, re: PointF?, mo: PointF?,
-        fw: Float, rz: Float, w: Int, h: Int, extra: FaceExtraPoints, isLive: Boolean?
+        fw: Float, rz: Float, w: Int, h: Int, extra: FaceExtraPoints, fas: FasStatus?
     ) {
-        main.post { onFaceTracked(isQualified, l, r, s, le, re, mo, fw, rz, w, h, extra, isLive) }
+        main.post { onFaceTracked(poseOk, l, r, s, le, re, mo, fw, rz, w, h, extra, fas) }
     }
 
     private companion object {

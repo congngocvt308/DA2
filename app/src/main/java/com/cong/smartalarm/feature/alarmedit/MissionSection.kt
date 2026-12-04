@@ -83,7 +83,7 @@ fun AlarmTaskSection(
                         }
                         Text(
                             text = when {
-                                hasSmile -> "${faceMissionConfig?.requiredHoldDurationSec} giây"
+                                hasSmile -> "${faceMissionConfig?.requiredHoldDurationSec?.coerceIn(1, 5)} giây"
                                 hasQuiz -> "$questionCount câu"
                                 else -> "${selectedQRCodeIds.size} mã"
                             },

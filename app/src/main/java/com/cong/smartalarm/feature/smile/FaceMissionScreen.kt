@@ -1,5 +1,8 @@
 package com.cong.smartalarm.feature.smile
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.Toast
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
@@ -54,6 +57,7 @@ import com.cong.smartalarm.core.designsystem.component.sticker
 import com.cong.smartalarm.core.designsystem.theme.Calm
 import com.cong.smartalarm.core.designsystem.theme.Sticker
 import java.util.concurrent.Executors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 
 /** Màn hình nhiệm vụ khuôn mặt: mở to mắt và mỉm cười trước camera để tắt báo thức. */
@@ -78,8 +82,34 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
     )
 
     var previewView: PreviewView? by remember { mutableStateOf(null) }
-    // Độ sáng phòng (chỉ ở chế độ đo, FaceMissionConfig.TIMING_LOG)
+    // Độ sáng vùng mặt: dùng để tăng sáng khi phòng tối; nhãn chỉ hiện ở chế độ đo (TIMING_LOG)
     var doSang: DoSang? by remember { mutableStateOf(null) }
+    var analyzerRef: FaceMissionAnalyzer? by remember { mutableStateOf(null) }
+    DisposableEffect(Unit) { onDispose { analyzerRef?.close() } }
+
+    // Phòng tối: mặt tối liên tục 1 giây mới bật (tránh bật nhầm lúc camera đang chỉnh phơi sáng hoặc
+    // mặt bị ngược sáng thoáng qua). Đã bật thì giữ đến hết thử thách, vì nếu tắt lại khi mặt sáng lên
+    // (do chính màn hình chiếu vào) thì sẽ bật/tắt liên tục.
+    var tangSang by remember { mutableStateOf(false) }
+    LaunchedEffect(doSang?.muc) {
+        val muc = doSang?.muc
+        if (FaceMissionConfig.TANG_SANG_KHI_TOI && (muc == MucSang.TOI || muc == MucSang.RAT_TOI)) {
+            delay(1000)   // bị huỷ nếu mức sáng đổi trong 1 giây này
+            tangSang = true
+        }
+    }
+    DisposableEffect(tangSang) {
+        val window = context.findActivity()?.window
+        val cu = window?.attributes?.screenBrightness
+        if (tangSang && window != null) {
+            window.attributes = window.attributes.apply { screenBrightness = 1f }
+        }
+        onDispose {
+            if (tangSang && window != null && cu != null) {
+                window.attributes = window.attributes.apply { screenBrightness = cu }
+            }
+        }
+    }
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
@@ -131,8 +161,16 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
                     .padding(top = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
-            // Khung 3:4 giống ảnh camera trước -> không bị phóng to cắt hai bên, mặt nằm giữa
-            Box(Modifier.aspectRatio(3f / 4f, matchHeightConstraintsFirst = true)) {
+            // Khung 3:4 giống ảnh camera trước -> không bị phóng to cắt hai bên, mặt nằm giữa.
+            // Phòng tối: viền trắng dày quanh khung để màn hình chiếu sáng mặt.
+            Box(
+                Modifier
+                    .aspectRatio(3f / 4f, matchHeightConstraintsFirst = true)
+                    .then(
+                        if (tangSang) Modifier.background(Color.White, RoundedCornerShape(44.dp)).padding(12.dp)
+                        else Modifier
+                    )
+            ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -161,14 +199,12 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
                                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                                     .build()
 
-                                imageAnalysis.setAnalyzer(
-                                    Executors.newSingleThreadExecutor(),
-                                    FaceMissionAnalyzer(
+                                val analyzer = FaceMissionAnalyzer(
                                         liveness = if (FaceMissionConfig.LIVENESS_ENABLED) LivenessChecker.get(ctx) else null,
-                                        onDoSang = if (FaceMissionConfig.TIMING_LOG) { d -> doSang = d } else null
-                                    ) { isQualified, leftEyeProb, rightEyeProb, smileProb, leftEye, rightEye, mouth, faceWidth, rotationZ, w, h, extraPoints, isLive ->
+                                        onDoSang = { d -> doSang = d }
+                                    ) { poseOk, leftEyeProb, rightEyeProb, smileProb, leftEye, rightEye, mouth, faceWidth, rotationZ, w, h, extraPoints, fas ->
                                         viewModel.updateFaceTracking(
-                                            isQualified = isQualified,
+                                            poseOk = poseOk,
                                             leftEyeProb = leftEyeProb,
                                             rightEyeProb = rightEyeProb,
                                             smileProb = smileProb,
@@ -180,10 +216,11 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
                                             cWidth = w,
                                             cHeight = h,
                                             extraPoints = extraPoints,
-                                            isLive = isLive
+                                            fas = fas
                                         )
                                     }
-                                )
+                                analyzerRef = analyzer
+                                imageAnalysis.setAnalyzer(Executors.newSingleThreadExecutor(), analyzer)
 
                                 try {
                                     cameraProvider.unbindAll()
@@ -245,9 +282,17 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
                 }
             }
 
-                if (uiState.isSmileValid || uiState.progress >= 1f) {
+                // Nhãn dán lệch mép trên: mô hình chưa nhận ra mặt thật thì đổi sang nhãn san hô.
+                // Dùng "chưa xác nhận" chứ không "không phải", vì người thật cũng có lúc bị từ chối nhầm.
+                val (nhan, mauNhan) = when {
+                    uiState.fasGia -> "Chưa xác nhận mặt thật" to Sticker.Coral
+                    uiState.progress >= 1f -> "Đã xác nhận!" to Sticker.Mint
+                    uiState.isSmileValid -> "Đã thấy nụ cười" to Sticker.Mint
+                    else -> null to Sticker.Mint
+                }
+                if (nhan != null) {
                     Text(
-                        if (uiState.progress >= 1f) "Đã xác nhận!" else "Đã thấy nụ cười",
+                        nhan,
                         style = StickerBody,
                         color = Sticker.InkText,
                         fontSize = 13.sp,
@@ -256,19 +301,8 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
                             .align(Alignment.TopEnd)
                             .offset(x = (-18).dp, y = (-14).dp)
                             .rotate(6f)
-                            .sticker(RoundedCornerShape(14.dp), Sticker.Mint, shadow = 0.dp)
+                            .sticker(RoundedCornerShape(14.dp), mauNhan, shadow = 0.dp)
                             .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-
-                // Chế độ đo: nhãn độ sáng phòng, dán lệch ở mép trên bên trái
-                doSang?.let { d ->
-                    NhanDoSang(
-                        d,
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = 14.dp, y = (-14).dp)
-                            .rotate(-5f)
                     )
                 }
             }
@@ -285,6 +319,12 @@ private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete
 }
 
 private val CameraShape = RoundedCornerShape(32.dp)
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 /** Khung oval nét đứt vàng giữa khung camera. */
 @Composable
@@ -398,34 +438,5 @@ private fun HoldSun(modifier: Modifier) {
         drawArc(ink, 180f, 180f, false, Offset(10f * k, 13f * k), Size(10f * k, 9f * k), style = eye)
         drawArc(ink, 180f, 180f, false, Offset(24f * k, 13f * k), Size(10f * k, 9f * k), style = eye)
         drawArc(ink, 0f, 180f, true, Offset(16f * k, 17f * k), Size(12f * k, 14f * k))
-    }
-}
-
-/**
- * Nhãn độ sáng phòng ở chế độ đo: mức (Sáng / Tối / Rất tối) theo độ sáng vùng mặt, kèm con số
- * để đối chiếu với báo cáo (mặt sáng ≈ 110, mô phỏng tối ≈ 41).
- */
-@Composable
-private fun NhanDoSang(d: DoSang, modifier: Modifier) {
-    val (nen, chu) = when (d.muc) {
-        MucSang.SANG -> Sticker.Yellow to Sticker.InkText
-        MucSang.TOI -> Sticker.Lavender to Sticker.InkText
-        MucSang.RAT_TOI -> Sticker.Coral to Sticker.InkText
-        MucSang.CHUA_RO -> Sticker.Card to Sticker.Lavender
-    }
-    val so = d.mat?.let { "mặt ${it.toInt()}" } ?: "khung ${d.khung.toInt()}"
-    Column(
-        modifier
-            .sticker(RoundedCornerShape(14.dp), nen, shadow = 0.dp)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    ) {
-        Text(
-            "${d.muc.nhan} · $so",
-            style = StickerBody, color = chu, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold
-        )
-        Text(
-            "sáng ≥ ${FaceMissionConfig.LUMA_SANG.toInt()} · mô phỏng tối ≈ 41",
-            style = StickerBody, color = chu.copy(alpha = 0.75f), fontSize = 10.sp
-        )
     }
 }

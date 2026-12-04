@@ -16,6 +16,7 @@ data class FaceMissionUiState(
     val isWarning: Boolean = false,
     val warningMessage: String = "",
     val isSuccess: Boolean = false, // Khóa thứ nhất (Luồng A) mở thành công
+    val fasGia: Boolean = false,    // Mô hình chống giả mạo đang kết luận chưa phải mặt thật
 
     // Tọa độ các điểm mốc (Giữ nguyên của bạn)
     val leftEyePoint: PointF? = null,
