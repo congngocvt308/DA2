@@ -282,25 +282,41 @@ fun SmileChallengeConfigDialog(
 
             Spacer(modifier = Modifier.height(32.dp))
 
+            val taoConfig = {
+                AlarmFaceMissionConfigEntity(
+                    alarmId = initialConfig?.alarmId ?: 0,
+                    backgroundImageUri = backgroundImageUri?.toString(),
+                    eyeOpenSoundUri = if (soundMode == "Tùy chỉnh") eyeOpenSoundUri else null,
+                    smileSoundUri = if (soundMode == "Tùy chỉnh") smileSoundUri else null,
+                    comboSoundUri = if (soundMode == "Tùy chỉnh") reminderSoundUri else null,
+                    holdPoseSoundUri = if (soundMode == "Tùy chỉnh") holdPoseSoundUri else null,
+                    requiredHoldDurationSec = smileDuration.toInt()
+                )
+            }
+
             CalmButton(
-                onClick = {
-                    val config = AlarmFaceMissionConfigEntity(
-                        alarmId = initialConfig?.alarmId ?: 0,
-                        backgroundImageUri = backgroundImageUri?.toString(),
-                        eyeOpenSoundUri = if (soundMode == "Tùy chỉnh") eyeOpenSoundUri else null,
-                        smileSoundUri = if (soundMode == "Tùy chỉnh") smileSoundUri else null,
-                        comboSoundUri = if (soundMode == "Tùy chỉnh") reminderSoundUri else null,
-                        holdPoseSoundUri = if (soundMode == "Tùy chỉnh") holdPoseSoundUri else null,
-                        requiredHoldDurationSec = smileDuration.toInt()
-                    )
-                    onSave(config)
-                },
+                onClick = { onSave(taoConfig()) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
                 shape = RoundedCornerShape(28.dp)
             ) {
                 Text("Hoàn tất", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+            }
+
+            // Thử ngay với cấu hình đang chọn (chưa cần lưu cả báo thức)
+            androidx.compose.material3.OutlinedButton(
+                onClick = {
+                    onSave(taoConfig())
+                    onTest()
+                },
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(28.dp)
+            ) {
+                Text("Lưu và thử ngay", fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

@@ -94,7 +94,11 @@ fun AlarmSettingsScreen(
         // isSuccess còn true từ lần trước và màn thử xong ngay khi vừa mở.
         val faceViewModel: FaceMissionViewModel = viewModel(
             key = "face_mission_test_$lanThu",
-            factory = FaceMissionViewModel.factory(uiState.id)
+            // Dùng số giây đang chọn trong hộp cài đặt (có thể chưa lưu vào cơ sở dữ liệu)
+            factory = FaceMissionViewModel.factory(
+                uiState.id,
+                giayCuoiThu = uiState.faceMissionConfig?.requiredHoldDurationSec
+            )
         )
 
         FaceMissionScreen(
