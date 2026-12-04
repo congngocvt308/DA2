@@ -57,29 +57,18 @@ import com.cong.smartalarm.core.designsystem.component.sticker
 import com.cong.smartalarm.core.designsystem.theme.Calm
 import com.cong.smartalarm.core.designsystem.theme.Sticker
 import java.util.concurrent.Executors
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 
 /** Màn hình nhiệm vụ khuôn mặt: mở to mắt và mỉm cười trước camera để tắt báo thức. */
 @OptIn(ExperimentalGetImage::class)
 @Composable
-fun FaceMissionScreen(
-    viewModel: FaceMissionViewModel,
-    onLuongAComplete: () -> Unit,
-    /** Chỉ màn thử trong cài đặt truyền vào: hết giờ lượt đo thì đóng (không tính là thành công). */
-    onHetGioDo: (() -> Unit)? = null
-) {
-    FaceMissionContent(viewModel, onLuongAComplete, onHetGioDo)
+fun FaceMissionScreen(viewModel: FaceMissionViewModel, onLuongAComplete: () -> Unit) {
+    FaceMissionContent(viewModel, onLuongAComplete)
 }
 
 @Composable
-private fun FaceMissionContent(
-    viewModel: FaceMissionViewModel,
-    onLuongAComplete: () -> Unit,
-    onHetGioDo: (() -> Unit)?
-) {
+private fun FaceMissionContent(viewModel: FaceMissionViewModel, onLuongAComplete: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -93,7 +82,7 @@ private fun FaceMissionContent(
     )
 
     var previewView: PreviewView? by remember { mutableStateOf(null) }
-    // Độ sáng vùng mặt: dùng để tăng sáng khi phòng tối; nhãn chỉ hiện ở chế độ đo (TIMING_LOG)
+    // Độ sáng vùng mặt: dùng để tăng sáng màn hình khi phòng tối
     var doSang: DoSang? by remember { mutableStateOf(null) }
     var analyzerRef: FaceMissionAnalyzer? by remember { mutableStateOf(null) }
     var cameraRef: ProcessCameraProvider? by remember { mutableStateOf(null) }
@@ -129,22 +118,6 @@ private fun FaceMissionContent(
                 window.attributes = window.attributes.apply { screenBrightness = cu }
             }
         }
-    }
-
-    // ---- Chế độ đo ở màn thử: đếm lượt (lưu qua các lần mở) và đếm ngược ----
-    val cheDoDo = FaceMissionConfig.TIMING_LOG && onHetGioDo != null
-    val boNhoDo = remember { context.getSharedPreferences("do_rq4", Context.MODE_PRIVATE) }
-    var luotDo by remember { mutableStateOf(0) }
-    var conLaiGiay by remember { mutableStateOf(FaceMissionConfig.DO_GIAY_TOI_DA) }
-    LaunchedEffect(cheDoDo) {
-        if (!cheDoDo) return@LaunchedEffect
-        luotDo = boNhoDo.getInt("so_luot", 0) + 1
-        boNhoDo.edit().putInt("so_luot", luotDo).apply()
-        while (conLaiGiay > 0) {
-            delay(1000)
-            conLaiGiay--
-        }
-        if (!viewModel.uiState.value.isSuccess) onHetGioDo?.invoke()
     }
 
     LaunchedEffect(uiState.isSuccess) {
@@ -328,33 +301,6 @@ private fun FaceMissionContent(
                     uiState.isSmileValid -> "Đã thấy nụ cười" to Sticker.Mint
                     else -> null to Sticker.Mint
                 }
-                // Chế độ đo: số lượt và thời gian còn lại, mép trên bên trái. Giữ lâu để đặt lại về 0.
-                if (cheDoDo) {
-                    Column(
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = 14.dp, y = (-14).dp)
-                            .rotate(-5f)
-                            .sticker(RoundedCornerShape(14.dp), Sticker.Yellow, shadow = 0.dp)
-                            .pointerInput(Unit) {
-                                detectTapGestures(onLongPress = {
-                                    boNhoDo.edit().putInt("so_luot", 0).apply()
-                                    luotDo = 0
-                                })
-                            }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            if (luotDo == 0) "Đã đặt lại · lượt sau là #1" else "Lượt đo #$luotDo · còn ${conLaiGiay}s",
-                            style = StickerBody, color = Sticker.InkText, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            "giữ lâu để đặt lại",
-                            style = StickerBody, color = Sticker.InkText.copy(alpha = 0.7f), fontSize = 10.sp
-                        )
-                    }
-                }
-
                 if (nhan != null) {
                     Text(
                         nhan,

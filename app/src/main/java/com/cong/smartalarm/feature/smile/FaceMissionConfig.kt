@@ -32,13 +32,8 @@ object FaceMissionConfig {
     // Phòng tối: đẩy độ sáng màn hình tối đa và viền trắng quanh khung camera để chiếu sáng mặt
     const val TANG_SANG_KHI_TOI = true
 
-    // Chế độ đo (TIMING_LOG) ở màn thử trong cài đặt: đếm số lượt đo và tự đóng sau ngần này giây
-    // (cho lượt ảnh phát lại, vốn không bao giờ thành công). Không áp dụng khi chuông reo thật.
-    const val DO_GIAY_TOI_DA = 8
-
-    // Ghi thời gian từng bước mỗi khung ra logcat (tag FAS_DO) để đo độ trễ đầu cuối cho báo cáo,
-    // và hiện nhãn độ sáng phòng trên khung camera. Tắt (false) trước khi phát hành.
-    const val TIMING_LOG = true
+    // (Phần đo độ trễ đầu cuối cho báo cáo — log FAS_DO, bộ đếm lượt đo — đã gỡ sau khi đo xong;
+    //  bản dùng để đo là commit 3540f23.)
 
     // Mức sáng theo độ sáng trung bình vùng mặt (luma 0–255), cùng thang với báo cáo:
     // mặt người thật khi sáng ≈ 110, sau phép làm tối mô phỏng ≈ 41.

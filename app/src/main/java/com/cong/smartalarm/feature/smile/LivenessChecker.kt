@@ -38,21 +38,11 @@ class LivenessChecker private constructor(context: Context) {
     private val pixels = IntArray(SIZE * SIZE)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
-    /** Thời gian (ns) của lần [score] gần nhất, để đo độ trễ trong app (Mục RQ4 của báo cáo). */
-    var lastPrepNs: Long = 0L
-        private set
-    var lastInferNs: Long = 0L
-        private set
-    /** Độ sáng trung bình (0–255, luma BT.601) của ảnh mặt 128×128 đưa vào mô hình ở lần gần nhất. */
-    var lastFaceLuma: Float = 0f
-        private set
-
     /** p_thật ∈ [0,1] cho khuôn mặt [face] (toạ độ trên [upright], ảnh đã xoay đứng). */
     @Synchronized
     fun score(upright: Bitmap, face: Rect): Float {
-        val t0 = System.nanoTime()
         val (l, t, s) = squareOf(face)
-        return run(t0, shrink(cropSquare(upright, l, t, s)))
+        return run(shrink(cropSquare(upright, l, t, s)))
     }
 
     /**
@@ -62,7 +52,6 @@ class LivenessChecker private constructor(context: Context) {
      */
     @Synchronized
     fun scoreRaw(raw: Bitmap, rotation: Int, face: Rect): Float {
-        val t0 = System.nanoTime()
         val (l, t, s) = squareOf(face)
         val w = raw.width
         val h = raw.height
@@ -80,30 +69,23 @@ class LivenessChecker private constructor(context: Context) {
             if (r !== sq) sq.recycle()
             sq = r
         }
-        return run(t0, shrink(sq))
+        return run(shrink(sq))
     }
 
-    private fun run(t0: Long, crop: Bitmap): Float {
+    private fun run(crop: Bitmap): Float {
         crop.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
         crop.recycle()
         input.rewind()
-        var lumaSum = 0f
         for (p in pixels) {
             val r = p shr 16 and 0xFF
             val g = p shr 8 and 0xFF
             val b = p and 0xFF
-            lumaSum += 0.299f * r + 0.587f * g + 0.114f * b
             input.putFloat((r / 255f - 0.5f) / 0.5f)
             input.putFloat((g / 255f - 0.5f) / 0.5f)
             input.putFloat((b / 255f - 0.5f) / 0.5f)
         }
         input.rewind()
-        val t1 = System.nanoTime()
         interpreter.run(input, output)
-        val t2 = System.nanoTime()
-        lastPrepNs = t1 - t0
-        lastInferNs = t2 - t1
-        lastFaceLuma = lumaSum / pixels.size
         val (fake, live) = output[0]
         return 1f / (1f + exp(fake - live))
     }
