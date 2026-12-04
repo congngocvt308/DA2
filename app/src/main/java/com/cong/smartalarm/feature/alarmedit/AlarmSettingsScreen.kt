@@ -106,6 +106,10 @@ fun AlarmSettingsScreen(
             onLuongAComplete = {
                 showFaceMissionTest = false
                 android.widget.Toast.makeText(context, "Hoàn thành Luồng A! 🎉", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onHetGioDo = {
+                showFaceMissionTest = false
+                android.widget.Toast.makeText(context, "Hết giờ lượt đo", android.widget.Toast.LENGTH_SHORT).show()
             }
         )
         return // Dừng vẽ các UI phía dưới khi đang bật camera test
