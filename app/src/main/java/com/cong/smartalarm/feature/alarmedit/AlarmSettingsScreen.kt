@@ -78,7 +78,6 @@ fun AlarmSettingsScreen(
     var showQRCodeSelection by remember { mutableStateOf(false) }
     var showQRScanner by remember { mutableStateOf(false) }
     var showFaceMissionTest by remember { mutableStateOf(false) }
-    var lanThu by remember { mutableStateOf(0) }
 
     // State để lưu code từ camera scanner
     var scannedCodeFromCamera by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -90,15 +89,9 @@ fun AlarmSettingsScreen(
     }
 
     if (showFaceMissionTest) {
-        // Mỗi lần bấm "Thử" một ViewModel mới (khoá theo số lần thử): dùng lại ViewModel cũ thì
-        // isSuccess còn true từ lần trước và màn thử xong ngay khi vừa mở.
+        // Gọi ViewModel tương ứng của ông
         val faceViewModel: FaceMissionViewModel = viewModel(
-            key = "face_mission_test_$lanThu",
-            // Dùng số giây đang chọn trong hộp cài đặt (có thể chưa lưu vào cơ sở dữ liệu)
-            factory = FaceMissionViewModel.factory(
-                uiState.id,
-                giayCuoiThu = uiState.faceMissionConfig?.requiredHoldDurationSec
-            )
+            factory = FaceMissionViewModel.factory(uiState.id)
         )
 
         FaceMissionScreen(
@@ -407,7 +400,6 @@ fun AlarmSettingsScreen(
             onDismiss = { showSmileConfigDialog = false },
             onTest = {
                 showSmileConfigDialog = false
-                lanThu++
                 showFaceMissionTest = true // Mở camera test
             },
             onSave = { config ->

@@ -31,9 +31,7 @@ class FaceMissionViewModel(
     private val alarmId: Int = -1,
     private val alarmRepository: AlarmRepository,
     private val pictureRepository: PictureRepository,
-    initialBgUri: String? = null,
-    /** Màn thử trong cài đặt: dùng số giây đang chọn thay cho số đã lưu (null = theo cơ sở dữ liệu). */
-    private val giayCuoiThu: Int? = null
+    initialBgUri: String? = null
 ) : ViewModel(), TextToSpeech.OnInitListener {
 
     private val _uiState = MutableStateFlow(FaceMissionUiState(backgroundImageUri = initialBgUri))
@@ -56,16 +54,12 @@ class FaceMissionViewModel(
     }
 
     private fun loadAlarmConfig() {
-        giayCuoiThu?.coerceIn(1, 5)?.let { giay ->
-            targetScore = giay * 20f
-            _uiState.update { it.copy(requiredHoldDurationSec = giay) }
-        }
         viewModelScope.launch {
             if (alarmId != -1) {
                 val config = alarmRepository.getFaceMissionConfigByAlarmId(alarmId)
                 config?.let { c ->
                     // 1–5 giây; báo thức cũ lưu hơn 5 giây (bản trước cho chọn tới 9) chạy như 5 giây
-                    val giay = (giayCuoiThu ?: c.requiredHoldDurationSec).coerceIn(1, 5)
+                    val giay = c.requiredHoldDurationSec.coerceIn(1, 5)
                     targetScore = giay * 20f
                     _uiState.update { it.copy(
                         isConfigLoaded = true,
@@ -235,7 +229,7 @@ class FaceMissionViewModel(
 
     companion object {
         // TextToSpeech cần Context -> dùng Application để không giữ Activity
-        fun factory(alarmId: Int, initialBgUri: String? = null, giayCuoiThu: Int? = null): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(alarmId: Int, initialBgUri: String? = null): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as SmartAlarmApp
                 FaceMissionViewModel(
@@ -243,8 +237,7 @@ class FaceMissionViewModel(
                     alarmId = alarmId,
                     alarmRepository = app.container.alarmRepository,
                     pictureRepository = app.container.pictureRepository,
-                    initialBgUri = initialBgUri,
-                    giayCuoiThu = giayCuoiThu
+                    initialBgUri = initialBgUri
                 )
             }
         }
