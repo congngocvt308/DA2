@@ -7,13 +7,11 @@ import com.cong.smartalarm.core.database.AppDatabase
 import com.cong.smartalarm.core.network.AiApiService
 import com.cong.smartalarm.core.network.NetworkModule
 import com.cong.smartalarm.data.repository.AlarmRepository
-import com.cong.smartalarm.data.repository.ContributionRepository
 import com.cong.smartalarm.data.repository.LearningRepository
 import com.cong.smartalarm.data.repository.PictureRepository
 import com.cong.smartalarm.data.repository.QRCodeRepository
 import com.cong.smartalarm.data.repository.StatsRepository
 import com.cong.smartalarm.data.repository.TopicRepository
-import com.cong.smartalarm.data.upload.ContributionApi
 import com.cong.smartalarm.domain.SrsEngine
 import okhttp3.OkHttpClient
 
@@ -38,9 +36,6 @@ class AppContainer(context: Context) {
     val pictureRepository by lazy { PictureRepository(database.appDao()) }
     val learningRepository by lazy { LearningRepository(database.appDao()) }
     val statsRepository by lazy { StatsRepository(database.statisticsDao()) }
-    val contributionRepository by lazy {
-        ContributionRepository(appContext, database.contributionDao(), ContributionApi(okHttpClient))
-    }
 
     val srsEngine by lazy { SrsEngine(learningRepository) }
 }

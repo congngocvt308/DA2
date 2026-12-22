@@ -150,40 +150,6 @@ object Wake {
     val Outline = Color(0xFFE8CDB0)
 }
 
-/** Màn Đóng góp dữ liệu (thiết kế "Dong gop du lieu v2", oklch đổi sang sRGB). */
-object Contribute {
-    val Background = Color(0xFF090E1F)
-    /** Thẻ đo ánh sáng, nền thanh tab. */
-    val Surface = Color(0xFF141A2B)
-    val Text = Color(0xFFFFFFFF)
-    val Muted = Color(0xFF9CA4B8)
-    val Hairline = Color(0x14FFFFFF)
-    /** Vàng: số mục còn lại, tab đang chọn, nút chính. */
-    val Accent = Color(0xFFFFC73A)
-    /** Chữ đặt trên nền [Accent]. */
-    val OnAccent = Color(0xFF0E1528)
-    val TabText = Color(0xFFB5BED2)
-    /** Ô nhỏ của hàng mức sáng đang thu gọn, nút gửi khi chưa có clip. */
-    val Raised = Color(0xFF232A3D)
-    val Zero = Color(0xFF788093)
-    val Empty = Color(0x24FFFFFF)
-    val Ok = Color(0xFF56DB8F)
-    val Warn = Color(0xFFFFBB49)
-    val Danger = Color(0xFFFF8689)
-    /** Vùng sọc "ngoài phạm vi" ở cuối thanh đo sáng. */
-    val StripeLight = Color(0xFF6C6F7E)
-    val StripeDark = Color(0xFF3B3E4B)
-    /** Lớp tối phủ quanh khung oval trên camera. */
-    val Dim = Color(0x66030511)
-
-    val Day = Color(0xFFFFC73A)
-    val DayBg = Color(0xFF4A2F00)
-    val Dusk = Color(0xFFFE8674)
-    val DuskBg = Color(0xFF4E201E)
-    val Night = Color(0xFFAA9AFC)
-    val NightBg = Color(0xFF2B2654)
-}
-
 internal val CalmColorScheme = darkColorScheme(
     primary = Calm.Primary,
     onPrimary = Calm.OnPrimary,

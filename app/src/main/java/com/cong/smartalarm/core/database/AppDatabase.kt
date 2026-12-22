@@ -8,8 +8,6 @@ import com.cong.smartalarm.core.database.entity.AlarmQRLinkEntity
 import com.cong.smartalarm.core.database.entity.AlarmSelectedQuestionEntity
 import com.cong.smartalarm.core.database.entity.AlarmTopicLink
 import com.cong.smartalarm.core.database.dao.AppDao
-import com.cong.smartalarm.core.database.dao.ContributionDao
-import com.cong.smartalarm.core.database.entity.ContributionClipEntity
 import com.cong.smartalarm.core.database.entity.HistoryEntity
 import com.cong.smartalarm.core.database.entity.PictureEntity
 import com.cong.smartalarm.core.database.entity.QRCodeEntity
@@ -38,10 +36,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         UserStatsEntity::class,
         // --- 2 ENTITIES MỚI ---
         AlarmFaceMissionConfigEntity::class,
-        PictureEntity::class,
-        ContributionClipEntity::class
+        PictureEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -49,7 +46,6 @@ abstract class AppDatabase : RoomDatabase() {
 
     abstract fun appDao(): AppDao
     abstract fun statisticsDao(): StatisticsDao
-    abstract fun contributionDao(): ContributionDao
 
     companion object {
         @Volatile
@@ -116,7 +112,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        // 4 -> 5: bảng chỉ mục clip đóng góp dữ liệu (feature/contribution)
+        // 4 -> 5: bảng chỉ mục clip đóng góp dữ liệu (tính năng đã gỡ, bảng bị xóa ở 6 -> 7)
         private val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("""
@@ -136,7 +132,7 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         // 5 -> 6: luxMedian -> luxAmbient (phân vị 90, không bị tụt khi cảm biến bị che).
-        // Bảng chỉ có clip thử nghiệm của bản 5 nên tạo lại; file clip cũ được dọn khi mở màn Đóng góp dữ liệu.
+        // Bảng chỉ có clip thử nghiệm của bản 5 nên tạo lại.
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 database.execSQL("DROP TABLE IF EXISTS `contribution_clips`")
@@ -156,6 +152,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // 6 -> 7: gỡ tính năng Đóng góp dữ liệu, bỏ bảng clip
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("DROP TABLE IF EXISTS `contribution_clips`")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -163,7 +166,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "app_database"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                     .fallbackToDestructiveMigration()
                     .build()

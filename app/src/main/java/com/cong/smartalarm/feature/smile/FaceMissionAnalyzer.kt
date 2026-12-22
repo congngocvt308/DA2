@@ -9,7 +9,6 @@ import android.util.Log
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import com.cong.smartalarm.feature.contribution.FaceFrame
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.face.FaceDetection
@@ -62,8 +61,6 @@ class FaceMissionAnalyzer(
     private val liveness: LivenessChecker? = null,
     /** Độ sáng vùng mặt, gọi khi mức sáng đổi (để tăng sáng màn hình khi phòng tối). */
     private val onDoSang: ((DoSang) -> Unit)? = null,
-    /** Khung mặt từng frame cho clip đóng góp dữ liệu (null = không thu). */
-    private val onFrame: ((FaceFrame) -> Unit)? = null,
     private val onFaceTracked: (
         /** Có mặt, mắt mở và đang cười (chưa xét chống giả mạo). */
         poseOk: Boolean,
@@ -132,7 +129,6 @@ class FaceMissionAnalyzer(
             }
             val face = faces?.firstOrNull()
             box = face?.boundingBox
-            onFrame?.let { cb -> main.post { cb(FaceFrame(faces?.size ?: 0, face?.boundingBox, finalWidth, finalHeight)) } }
 
             val now = System.nanoTime()
             if (face == null) {

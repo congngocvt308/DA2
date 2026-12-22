@@ -38,7 +38,7 @@ val Nunito = FontFamily(
     variableFont(R.font.nunito, 900)
 )
 
-/** Màn Đóng góp dữ liệu (thiết kế "Dong gop du lieu v2"). Bản tĩnh từng độ đậm: font gốc không có bản variable. */
+/** Chữ thân của phong cách sticker. Bản tĩnh từng độ đậm: font gốc không có bản variable. */
 val BeVietnamPro = FontFamily(
     Font(R.font.be_vietnam_pro_regular, FontWeight.Normal),
     Font(R.font.be_vietnam_pro_medium, FontWeight.Medium),

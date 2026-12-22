@@ -59,7 +59,6 @@ import com.cong.smartalarm.core.media.SoundPlayer
 import com.cong.smartalarm.feature.alarmedit.AlarmSettingsViewModel
 import com.cong.smartalarm.feature.alarmedit.SoundSelectionDialog
 import com.cong.smartalarm.navigation.BottomNavReserved
-import com.cong.smartalarm.navigation.Screen
 
 @Composable
 fun AlarmScreen(
@@ -129,10 +128,6 @@ fun AlarmScreen(
                 onSort = {
                     viewModel.setSortType(it)
                     isMoreMenuOpen = false
-                },
-                onOpenContribution = {
-                    isMoreMenuOpen = false
-                    navController.navigate(Screen.CONTRIBUTION)
                 },
                 onDeleteInactive = {
                     viewModel.deleteInactiveAlarms()
@@ -205,7 +200,6 @@ private fun AlarmMoreMenu(
     currentSortType: SortType,
     onDismiss: () -> Unit,
     onSort: (SortType) -> Unit,
-    onOpenContribution: () -> Unit,
     onDeleteInactive: () -> Unit
 ) {
     Popup(
@@ -264,7 +258,6 @@ private fun AlarmMoreMenu(
                         .height(2.dp)
                         .background(Sticker.Ink.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
                 )
-                MenuRow("Đóng góp dữ liệu", Sticker.Cream, FontWeight.SemiBold, onOpenContribution)
                 MenuRow("Xóa báo thức không hoạt động", Sticker.Coral, FontWeight.Bold, onDeleteInactive)
             }
         }

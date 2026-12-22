@@ -14,10 +14,6 @@ object Screen {
     const val TOPIC_DETAIL = "topic_detail/{topicId}"
     fun topicDetailRoute(topicId: Int) = "topic_detail/$topicId"
 
-    const val CONTRIBUTION = "contribution"
-    const val CONTRIBUTION_CAPTURE = "contribution_capture/{kind}/{level}"
-    fun contributionCaptureRoute(kind: String, level: String) = "contribution_capture/$kind/$level"
-
     const val ALARM_SETTINGS = "alarm_settings/{alarmId}"
     fun alarmSettingsRoute(alarmId: Int) = "alarm_settings/$alarmId"
 }
